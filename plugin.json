@@ -1,0 +1,20 @@
+{
+  "id": "bingo",
+  "name": "Bingo",
+  "version": "0.1.0",
+  "dll": "bingo.dll",
+  "games": [
+    "eswc",
+    "sunrise",
+    "original",
+    "tmnf",
+    "tmuf"
+  ],
+  "online": "online-ok",
+  "abi": 1,
+  "description": "A card of TMX maps, alone or against others.",
+  "author": "cheatoskar",
+  "icon": "icon.png",
+  "enabled_by_default": true,
+  "ui": { "min_w": 420, "min_h": 320, "pref_w": 960, "pref_h": 680 }
+}

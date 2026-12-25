@@ -1,0 +1,40 @@
+# Trackmania Bingo Mode
+
+A bingo card made of TMX maps, played inside the old TrackMania games: alone, or with friends on a shared board. Finish a map, take its tile, get a row.
+
+Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United Forever. It is a plugin for the [Horizon Client](https://github.com/cheatoskar/horizon-client).
+
+> Working title, not released yet.
+
+## What it does
+
+- **Solo**: a card of random TMX maps, 3x3 to 5x5. Pick the goal for a tile (finish or a medal), length, difficulty and style.
+- **Online**: boards of [100tmx.com](https://100tmx.com). Make one in the game, copy the link, and up to four teams play for the tiles. A board can mix maps from all five games.
+- **A finish takes the tile.** Boards can also ask for a replay on TMX instead.
+- **Old replays**: a board can count runs you drove before it started.
+- **A small card on the screen** while you drive, with the time to beat.
+
+It never writes into the game and does nothing with a run on a server.
+
+How everything works in detail: [docs/bingo.md](docs/bingo.md).
+
+## Install
+
+**Original, Sunrise, Nations ESWC**, without Horizon Client: unzip `Trackmania-Bingo-<version>-<game>-with-Horizon-Client.zip` into the game folder, double-click `Horizon-Install.cmd`, start the game and press **Insert**.
+
+**You already have Horizon Client**: unzip `Trackmania-Bingo-<version>-plugin.zip` into the game folder, so that the files land in `horizon\plugins\bingo\`.
+
+**Nations Forever and United Forever**: install Horizon Client in TMLoader first, then put the `bingo` folder from the plugin zip into `Horizon Host\<version>\plugins\`.
+
+## More for TMX maps
+
+- [Legacy Randomizer](https://github.com/cheatoskar/legacy-randomizer): random maps against the clock.
+- [100% TMX](https://github.com/cheatoskar/100-TMX-Bingo-Plugin): is this map still without a replay?
+
+## Build
+
+`build.cmd` (MSVC Build Tools, x86), then `scripts\test.ps1`. `scripts\package.ps1` makes the zips. `horizon-client/` holds the parts of Horizon Client the plugin is built with, see [horizon-client/README.md](horizon-client/README.md).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Third-party software: [packaging/THIRD-PARTY.txt](packaging/THIRD-PARTY.txt).
