@@ -9,7 +9,7 @@ Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United F
 ## What it does
 
 - **Solo**: a card of random TMX maps, 3x3 to 5x5. Pick the goal for a tile (finish or a medal), length, difficulty and style.
-- **Online**: boards of [100tmx.com](https://100tmx.com). Make one in the game, copy the link, and up to four teams play for the tiles. A board can mix maps from all five games.
+- **Online**: boards of [100tmx.com](https://100tmx.com). Make one in the game, copy the link, and up to four teams play for the tiles. A board can mix maps from all five games; with [TM Horizon](https://github.com/cheatoskar/tm-horizon) open, a tile starts the right game.
 - **A finish takes the tile.** Boards can also ask for a replay on TMX instead.
 - **Old replays**: a board can count runs you drove before it started.
 - **A small card on the screen** while you drive, with the time to beat.

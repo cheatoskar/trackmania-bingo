@@ -93,6 +93,9 @@ struct Msg {
 
 // ---- maps: download, start, "in the main menu"
 bool g_mapBusy = false;
+bool g_otherBusy = false; // TM Horizon is asked to start another game
+int g_otherSerial = 0;
+std::string g_otherSite;
 struct Later {
     bool active = false, ready = false, leave = false, left = false;
     std::string site;
@@ -291,10 +294,51 @@ void download(const std::string& site, const Track& t, bool later) {
     send(g_net, p, apiJob(tmx::gbxUrl(site, t.id), tmx::kMaxMapBytes));
 }
 
+// A tile of another game: TM Horizon fetches its map and starts that game (POST /v1/map/start on the host's bridge).
+const char* gameName(const std::string& site) {
+    return site == "tmo" ? "Original" : site == "tms" ? "Sunrise" : site == "tmn" ? "Nations ESWC" : site == "tmuf" ? "United Forever" : "Nations Forever";
+}
+bool launcherThere() {
+    return ck::abiAtLeast(g_host, 3) && g_host->bridge_request && g_host->bridge_state && g_host->bridge_state() == HORIZON_BRIDGE_CONNECTED;
+}
+void HORIZON_CALL otherGameAnswer(void* user, int32_t status, const char*, const void* body, uint32_t len) {
+    if (static_cast<int>(reinterpret_cast<intptr_t>(user)) != g_otherSerial || !g_host) return;
+    g_otherBusy = false;
+    if (status == 200) {
+        setMsg(std::string("Starting ") + gameName(g_otherSite) + "...", 1);
+        return;
+    }
+    horizon::Json j;
+    std::string bad, error;
+    if (body && horizon::JsonParser::parse(std::string(static_cast<const char*>(body), len), j, bad) && j.get("error")) error = j.get("error")->asString();
+    logf(HORIZON_LOG_INFO, "starting another game -> %d %s", status, error.c_str());
+    setMsg(status == 404 && error != "not found" ? std::string(gameName(g_otherSite)) + " is not installed"
+           : status == 404                       ? "Needs a newer TM Horizon"
+           : status == 429                       ? "Already starting"
+                                                 : "Could not start the game",
+           2);
+}
+void playOther(const std::string& site, const Track& t) {
+    if (!launcherThere()) {
+        setMsg("Open TM Horizon to start other games", 2);
+        return;
+    }
+    if (g_otherBusy) return;
+    g_otherBusy = true;
+    g_otherSite = site;
+    setMsg("Asking TM Horizon...", 0);
+    const std::string body = "{\"site\":\"" + site + "\",\"id\":" + std::to_string(t.id) + "}";
+    if (g_host->bridge_request(g_host->plugin, "POST", "/v1/map/start", body.data(), static_cast<uint32_t>(body.size()), &otherGameAnswer,
+                               reinterpret_cast<void*>(static_cast<intptr_t>(++g_otherSerial))) != HORIZON_OK) {
+        g_otherBusy = false;
+        setMsg("Could not start the game", 2);
+    }
+}
+
 // Play now, out of the running solo race (not on Forever), or as soon as the player is in the main menu.
 void play(const std::string& site, const Track& t) {
     if (!playable(site)) {
-        setMsg("Not a map for this game", 2);
+        playOther(site, t);
         return;
     }
     if (g_mapBusy) {
@@ -1213,7 +1257,15 @@ void msgLine(const ck::Palette& pal) {
 void playButton(const ck::Look& L, const ck::Palette& pal, const std::string& site, const Track& t) {
     const float w = 120.0f * S();
     if (!playable(site)) {
-        colouredText(pal.muted, "Plays in " + tmx::siteHost(site));
+        colouredText(pal.muted, std::string("Plays in ") + gameName(site));
+        if (!launcherThere()) {
+            ck::hint(pal, "TM Horizon can start it.");
+            return;
+        }
+        ImGui::BeginDisabled(g_otherBusy);
+        if (ck::button(L, "Start", ImVec2(w, 0), true)) playOther(site, t);
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Starts the other game with this map.");
         return;
     }
     if (g_later.active && g_later.t.id == t.id) {
@@ -1925,6 +1977,8 @@ HORIZON_EXPORT void HORIZON_CALL HorizonPlugin_Shutdown(void) {
         if (g_host->unregister_panel)
             for (const char* k : {"solo", "online", "card"}) g_host->unregister_panel(g_host->plugin, k);
         g_enabled = false;
+        g_otherSerial++; // a late answer does not count
+        g_otherBusy = false;
         g_net.stop();
         g_siteNet.stop();
         bingo::stopScan();

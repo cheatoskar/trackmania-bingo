@@ -274,9 +274,34 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 3; i++) hook("pump");
         check(fakesite::state().requests.size() == reqs, "on a server the site is told nothing");
         menu();
-        // a map of another game cannot be started here
+        // a map of another game: TM Horizon starts that game, or says why not
+        chost::bridgeStateValue = HORIZON_BRIDGE_SEARCHING;
         hook("playboard 24");
-        check(strField(hook("state"), "msg") == "Not a map for this game", "a map of another game is not started");
+        check(strField(hook("state"), "msg") == "Open TM Horizon to start other games", "a map of another game needs TM Horizon");
+        chost::bridgeStateValue = HORIZON_BRIDGE_CONNECTED;
+        static int answer;
+        static std::string error;
+        chost::bridgeHandler = [](const std::string&, const std::string&, std::string* type, std::string* body) {
+            *type = "application/json";
+            *body = answer == 200 ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"" + error + "\"}";
+            return answer;
+        };
+        chost::bridgeCalls.clear();
+        answer = 200;
+        hook("playboard 24");
+        frame("online", 2);
+        check(chost::bridgeCalls.size() == 1 && chost::bridgeCalls[0].method == "POST" && chost::bridgeCalls[0].path == "/v1/map/start", "asks TM Horizon once");
+        check(strField(hook("state"), "msg").rfind("Starting ", 0) == 0, "the other game starts");
+        answer = 404;
+        error = "This game is not installed";
+        hook("playboard 24");
+        frame("online", 2);
+        check(strField(hook("state"), "msg").find(" is not installed") != std::string::npos, "says that the game is missing");
+        error = "not found";
+        hook("playboard 24");
+        frame("online", 2);
+        check(strField(hook("state"), "msg") == "Needs a newer TM Horizon", "an old TM Horizon");
+        chost::bridgeHandler = nullptr;
         // boards made and entered in the game
         hook("form 1");
         frame("online", 3);
