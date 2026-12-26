@@ -16,6 +16,50 @@ Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United F
 
 It never writes into the game and does nothing with a run on a server.
 
+## Play alone
+
+No account needed.
+
+1. Press **Insert** in the game and open **Bingo**, then the tab **Solo**.
+2. Pick size, goal, length, difficulty and style, and press **New card**.
+3. Click a tile and press **Play**. Finish the map with the goal you picked and the tile is yours.
+4. 1 point per tile, 5 more for every full row, column or diagonal. **Swap** replaces a map you do not like.
+
+## Play with friends
+
+Everybody needs this plugin and a connection to [100tmx.com](https://100tmx.com) (next chapter). You can play in different old games on the same board.
+
+1. **One of you makes the board**: tab **Online**, **New board**. Pick the maps, teams and how long it stays open (30 minutes to a week), then **Create**.
+2. Press **Invite**. The link is now in your clipboard, send it to your friends.
+3. **The others** press **Join**, then **Paste**, then **Join** again. On a board with teams they pick a side.
+4. Click a tile and press **Play**. With "Finish" as the rule, your finish takes the tile at once, and a faster one by somebody else takes it away again.
+5. The page shows who holds which tile, the teams and the points. **End** closes the board early; the result stays for a day.
+
+The game only has the quick settings. For everything else (map packs, maps picked by hand, larger boards, a win rule, other proofs) make the board on [100tmx.com/events/bingo/new](https://100tmx.com/events/bingo/new). It then shows up in the game under **Online**, for everybody who is on it.
+
+## Connect to 100tmx.com
+
+Needed for online boards only, and only once per PC:
+
+1. Tab **Online**, **Connect**. The game shows a code like `ABCD-2345`.
+2. **Open** brings you to [100tmx.com/link](https://100tmx.com/link). Sign in with Discord, enter the code, confirm.
+
+All five games on this PC are connected then, and so is the [100% TMX](https://github.com/cheatoskar/100-TMX-Bingo-Plugin) module of the Horizon Client. The 100% TMX mod of its own (F9 menu) has its own connection.
+
+## Do I have to upload replays?
+
+Not on a board with the rule "Finish": the game sends your time, nobody needs a TMX account.
+
+A board with the rule "TMX replay" wants your replay on TMX. Three ways to get it there:
+
+| Way | You need | How |
+|---|---|---|
+| By hand | a TMX account | **Upload** on the tile opens the map's upload page |
+| [TM Horizon](https://github.com/cheatoskar/tm-horizon), the launcher | the launcher open, signed in to TMX | switch on **Settings > TMX upload** for the game |
+| Browser extension [TMX Universal Track Downloader](https://github.com/cheatoskar/TMX-Downloader) | a browser signed in to TMX | switch on the module **TMX Upload** in the Horizon menu, press connect in the extension's box on TMX's upload page, then **Allow** in the game |
+
+One of them is enough. TMX does not take a replay that is slower than the one you already have there, so such a board is best played on maps you have not finished yet.
+
 How everything works in detail: [docs/bingo.md](docs/bingo.md).
 
 ## Install

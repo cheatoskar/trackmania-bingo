@@ -221,6 +221,18 @@ int main(int argc, char** argv) {
         hook("pollnow");
         st = hook("pump");
         check(field(st, "linked") == 1 && field(st, "boards") == 2 && field(st, "board") == 1 && field(st, "tiles") == 25, "approved: boards are listed, the first one opens");
+        // connected or disconnected in 100% TMX: Bingo follows
+        hook("token ");
+        check(field(hook("key"), "linked") == 1, "connected in 100% TMX: connected here too");
+        {
+            const std::string keyFile = data + "bingo.dat", away = data + "bingo.away";
+            MoveFileA(keyFile.c_str(), away.c_str());
+            check(field(hook("key"), "linked") == 0, "disconnected there: here too");
+            MoveFileA(away.c_str(), keyFile.c_str());
+            st = hook("key");
+            for (int k = 0; k < 6; k++) st = hook("pump");
+            check(field(st, "linked") == 1 && field(st, "boards") == 2, "and back, with its boards");
+        }
         std::string raw;
         check(tmx::readFile(data + "bingo.dat", raw) && !raw.empty() && raw.find("key-1") == std::string::npos, "the key is saved encrypted");
         bool leaked = chost::logs.find("key-1") != std::string::npos;

@@ -230,6 +230,8 @@ int thumbKey(const std::string& site, int id) {
 }
 bool playable(const std::string& site) { return std::find(g_sites.begin(), g_sites.end(), site) != g_sites.end(); }
 bool linked() { return !g_token.empty(); }
+bool g_keyStored = false; // the key is in the file, so its end there ends it here
+uint64_t g_keyAt = 0;
 
 void openLink(const std::string& url) {
     if (!bingo::webLinkOk(url)) return;
@@ -673,8 +675,9 @@ void clearOnline() {
     g_earlierTaken = 0;
 }
 void unlinkSite(const char* why) {
+    if (bingo::loadToken() == g_token) bingo::forgetToken(); // not a newer one from the other module
     g_token.clear();
-    bingo::forgetToken();
+    g_keyStored = false;
     clearOnline();
     g_onlineErr = why;
     logf(HORIZON_LOG_INFO, "100tmx.com: not connected any more");
@@ -906,7 +909,8 @@ void handleSite(const Pending& p, const tmx::NetResult& res) {
         if (s == "approved") {
             g_conn = Connecting();
             g_token = token;
-            if (!bingo::saveToken(token)) logf(HORIZON_LOG_WARN, "could not save the 100tmx.com key, connected for this session only");
+            g_keyStored = bingo::saveToken(token);
+            if (!g_keyStored) logf(HORIZON_LOG_WARN, "could not save the 100tmx.com key, connected for this session only");
             clearOnline();
             ck::toast(g_host, HORIZON_TOAST_OK, "Connected", kSiteHost);
             askBoards();
@@ -1078,8 +1082,27 @@ void handleThumb(const Pending& p, tmx::NetResult& res) {
     for (const Thumb& e : evicted) g_deferred.push_back(e.tex);
 }
 
+// Bingo and 100% TMX share the key: connected or disconnected in one of them (or in another game), the other follows.
+void syncKey() {
+    if (tickMs() < g_keyAt) return;
+    g_keyAt = tickMs() + 2000;
+    if (linked()) {
+        if (g_keyStored && !bingo::tokenStored()) unlinkSite("");
+        return;
+    }
+    const std::string token = bingo::loadToken();
+    if (token.empty()) return;
+    g_token = token;
+    g_keyStored = true;
+    g_conn = Connecting();
+    clearOnline();
+    g_onlineErr.clear();
+    askBoards();
+    logf(HORIZON_LOG_INFO, "100tmx.com: connected, with the key that is already on this PC");
+}
 void pump() {
     if (!g_host || !g_enabled) return;
+    syncKey();
     for (tmx::Net* net : {&g_net, &g_siteNet}) {
         tmx::NetResult res;
         while (net->poll(res)) {
@@ -1334,6 +1357,13 @@ void sameRow(const char* label) {
 }
 
 // ---- solo page
+// The game has the quick settings; every other rule is on the website.
+void moreRules(const ck::Palette& pal, const ck::Look& L) {
+    ImGui::Dummy(ImVec2(0, 10.0f * S()));
+    ck::hint(pal, "More rules, map mixes and proofs: build the board on 100tmx.com, it then shows up under Online.");
+    if (ck::button(L, "Website", ImVec2(120.0f * S(), 0))) openLink(std::string(kSite) + "/events/bingo/new");
+}
+
 void drawSetup(const ck::Palette& pal, const ck::Look& L) {
     const float s = S();
     const float w = std::min(ImGui::GetContentRegionAvail().x, 520.0f * s);
@@ -1422,6 +1452,7 @@ void drawSetup(const ck::Palette& pal, const ck::Look& L) {
         if (ck::button(L, "Back", ImVec2(90.0f * s, 0))) g_showSetup = false;
     }
     msgLine(pal);
+    moreRules(pal, L);
 }
 
 void soloCells(const ck::Palette& pal, std::vector<Cell>& v) {
@@ -1617,6 +1648,7 @@ void drawNewBoard(const ck::Palette& pal, const ck::Look& L) {
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ck::button(L, "Back", ImVec2(90.0f * s, 0))) g_form = kFormNone;
+    moreRules(pal, L);
 }
 
 void drawJoin(const ck::Palette& pal, const ck::Look& L) {
@@ -1902,6 +1934,8 @@ void begin() { // switched on, or the game started
     g_boardId = ck::getString(g_host, "Board", "");
     g_mode = g_host->get_int(g_host->plugin, "Mode", 0) == 1 ? 1 : 0;
     g_token = bingo::loadToken();
+    g_keyStored = linked();
+    g_keyAt = 0;
     loadSetup();
     loadSolo();
 }
@@ -2168,6 +2202,8 @@ HORIZON_EXPORT int32_t HORIZON_CALL HorizonClient_TestHook(const char* cmd, char
         pump();
     } else if (c == "token") {
         g_token = arg;
+    } else if (c == "key") { // look at the key file now
+        g_keyAt = 0;
     } else if (c == "boards") {
         askBoards();
     } else if (c == "board") {
