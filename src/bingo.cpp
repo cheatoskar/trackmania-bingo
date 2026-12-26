@@ -73,7 +73,7 @@ tmx::Net g_siteNet; // 100tmx.com (requests at least 2.1 s apart, the site asks 
 std::string g_thumbDir;
 bool g_openLinks = true; // off in tests
 
-enum Kind { kPool, kThumb, kMap, kPlayLink, kSendLink, kDevice, kPoll, kBoards, kBoard, kHits, kCheck, kCreate, kJoin, kUids };
+enum Kind { kPool, kThumb, kMap, kPlayLink, kSendLink, kDevice, kPoll, kBoards, kBoard, kHits, kCheck, kCreate, kJoin, kUids, kEnd };
 struct Pending {
     Kind kind = kPool;
     unsigned gen = 0;
@@ -96,6 +96,8 @@ bool g_mapBusy = false;
 bool g_otherBusy = false; // TM Horizon is asked to start another game
 int g_otherSerial = 0;
 std::string g_otherSite;
+bool g_seenOver = false; // the open board had ended when it was last read
+bool g_endAsk = false; // "End this board?"
 struct Later {
     bool active = false, ready = false, leave = false, left = false;
     std::string site;
@@ -700,11 +702,12 @@ void connect() {
     const HorizonGameInfo* gi = g_host->game_info();
     siteSend(p, "/api/game/device", "{\"label\":" + quoted(std::string("Horizon Client") + (gi && gi->game_name ? std::string(", ") + gi->game_name : std::string())) + "}", false);
 }
+bool over(const bingo::BoardInfo& b) { return b.endsAt > 0 && b.endsAt <= unixNow(); }
 void askBoards() {
     if (!linked() || inFlight(kBoards)) return;
     Pending p;
     p.kind = kBoards;
-    siteSend(p, "/api/game/bingo", "");
+    siteSend(p, "/api/game/bingo?ended=1", ""); // the ones that ended today too, for their result
     g_boardsAt = tickMs();
 }
 void askBoard() {
@@ -764,12 +767,20 @@ void entered(Kind kind, const tmx::NetResult& res) {
     ck::toast(g_host, HORIZON_TOAST_OK, kind == kCreate ? "Board ready" : "You are in", kind == kCreate ? "Invite copies the link for your friends." : "");
     logf(HORIZON_LOG_INFO, "%s: %s", kind == kCreate ? "new board" : "joined", e.board.c_str());
 }
+void endBoard() {
+    g_endAsk = false;
+    if (!linked() || !g_haveBoard || inFlight(kEnd)) return;
+    Pending p;
+    p.kind = kEnd;
+    siteSend(p, "/api/game/bingo", "{\"action\":\"end\",\"board\":" + quoted(g_board.info.id) + "}");
+}
 void openBoard(const std::string& id) {
     if (id == g_boardId && g_haveBoard) return;
     g_boardId = id;
     g_haveBoard = false;
     g_board = bingo::Board();
     g_selBoard = -1;
+    g_endAsk = false;
     g_host->set_string(g_host->plugin, "Board", id.c_str());
     askBoard();
 }
@@ -907,6 +918,12 @@ void handleSite(const Pending& p, const tmx::NetResult& res) {
         entered(p.kind, res);
         return;
     }
+    if (p.kind == kEnd) {
+        if (st != 200) g_onlineErr = siteText(res) == "unknown action" ? std::string("Use the website for this") : siteText(res);
+        logf(HORIZON_LOG_INFO, "end the board: HTTP %d", st);
+        askBoard();
+        return;
+    }
     if (p.kind == kBoards) {
         if (st != 200 || !bingo::parseBoards(res.r.body, g_boards)) {
             g_onlineErr = siteText(res);
@@ -921,7 +938,7 @@ void handleSite(const Pending& p, const tmx::NetResult& res) {
         } else if (!known) {
             g_boardId.clear();
             g_haveBoard = false;
-            if (!g_boards.empty()) openBoard(g_boards[0].id);
+            if (!g_boards.empty()) openBoard(g_boards[0].id); // the running ones come first
         } else if (!g_haveBoard) {
             askBoard();
         }
@@ -939,6 +956,8 @@ void handleSite(const Pending& p, const tmx::NetResult& res) {
                 const bingo::Tile& t = b.tiles[static_cast<size_t>(i)];
                 ck::toast(g_host, HORIZON_TOAST_WARN, (t.holder.name + " took your tile").c_str(), (t.t.name + "  " + ck::fmtTime(t.holder.time)).c_str());
             }
+        if (over(b.info) && g_haveBoard && !g_seenOver) ck::toast(g_host, HORIZON_TOAST_INFO, (b.info.title + " is over").c_str(), bingo::resultLine(b).c_str());
+        g_seenOver = over(b.info);
         g_board = b;
         g_haveBoard = true;
     } else if (p.kind == kHits) {
@@ -1657,7 +1676,21 @@ void drawStandings(const ck::Palette& pal, const std::vector<bingo::Standing>& v
 
 void drawBoardSide(const ck::Palette& pal, const ck::Look& L) {
     const float s = S();
-    if (g_selBoard >= 0 && static_cast<size_t>(g_selBoard) < g_board.tiles.size()) {
+    if (over(g_board.info)) {
+        ck::titleItem(L, bingo::resultLine(g_board).c_str());
+        ck::hint(pal, "This board is over.");
+        ImGui::Dummy(ImVec2(0, 6.0f * s));
+    } else if (g_endAsk) {
+        ImGui::TextWrapped("End this board for everybody?");
+        ImGui::BeginDisabled(inFlight(kEnd));
+        if (ck::button(L, "Yes", ImVec2(80.0f * s, 0), true)) {
+            endBoard();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ck::button(L, "No", ImVec2(80.0f * s, 0))) g_endAsk = false;
+        ImGui::Dummy(ImVec2(0, 6.0f * s));
+    } else if (g_selBoard >= 0 && static_cast<size_t>(g_selBoard) < g_board.tiles.size()) {
         const bingo::Tile& t = g_board.tiles[static_cast<size_t>(g_selBoard)];
         ck::titleItem(L, t.t.name.c_str());
         infoRow(pal, "Exchange", tmx::knownSite(t.site) ? tmx::siteLabel(t.site) : "?");
@@ -1739,12 +1772,17 @@ void HORIZON_CALL drawOnlinePage(void*) {
         ImGui::PopStyleColor();
         sameRow("Invite");
     }
-    if (g_haveBoard && !g_board.info.weekly) {
+    if (g_haveBoard && !g_board.info.weekly && !over(g_board.info)) {
         if (ck::button(L, "Invite")) {
             ImGui::SetClipboardText(bingo::boardLink(g_board.info.id).c_str());
             ck::toast(g_host, HORIZON_TOAST_OK, "Link copied", "Send it to your friends.");
         }
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Copies the board's link.");
+        if (g_board.info.owner) {
+            sameRow("End");
+            if (ck::button(L, "End")) g_endAsk = true;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Ends the board and shows the result.");
+        }
         sameRow("New board");
     }
     if (ck::button(L, "New board")) g_form = kFormNew;
@@ -1799,7 +1837,8 @@ void HORIZON_CALL drawWidget(void*) {
     const HorizonImGuiFrame frame(g_host); // draws into a video's frame too
     beginFrame();
     const ck::Palette pal = ck::palette(g_host);
-    const bool online = (g_mode == 1 && g_haveBoard) || (!g_solo.active && g_haveBoard);
+    const bool live = g_haveBoard && !over(g_board.info);
+    const bool online = live && (g_mode == 1 || !g_solo.active);
     if (!online && !g_solo.active) {
         ck::hint(pal, "No bingo card");
         return;
@@ -2145,6 +2184,8 @@ HORIZON_EXPORT int32_t HORIZON_CALL HorizonClient_TestHook(const char* cmd, char
         g_selBoard = n;
     } else if (c == "reload") {
         g_boardForce = true;
+    } else if (c == "end") {
+        endBoard();
     } else if (c == "playboard") {
         if (n < 0 || static_cast<size_t>(n) >= g_board.tiles.size()) return hookOut(out, outSize, "error: no such tile", -1);
         play(g_board.tiles[static_cast<size_t>(n)].site, g_board.tiles[static_cast<size_t>(n)].t);

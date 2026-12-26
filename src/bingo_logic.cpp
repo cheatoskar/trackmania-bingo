@@ -59,6 +59,7 @@ bool parseInfo(const Json& j, BoardInfo& o) {
     o.size = num(j, "size", 0);
     o.teams = num(j, "teams", 0);
     o.endsAt = parseIsoTime(str(j, "endsAt"));
+    o.owner = flag(j, "owner");
     return !o.id.empty() && o.size >= 1 && o.size <= 20;
 }
 
@@ -321,6 +322,19 @@ int64_t parseColour(const std::string& s) {
     char* end = nullptr;
     const long v = strtol(s.c_str() + 1, &end, 16);
     return end && !*end && v >= 0 ? v : -1;
+}
+
+std::string resultLine(const Board& b) {
+    const std::vector<Standing>& v = b.teams.empty() ? b.players : b.teams;
+    int best = 0;
+    for (const Standing& s : v) best = s.points > best ? s.points : best;
+    if (best == 0) return "Nobody took a tile";
+    std::vector<std::string> first;
+    for (const Standing& s : v)
+        if (s.points == best) first.push_back(s.name);
+    if (first.size() == 1) return first[0] + " wins";
+    if (first.size() == 2) return first[0] + " and " + first[1] + " tie";
+    return std::to_string(first.size()) + " share the first place";
 }
 
 std::string timeLeft(int64_t s) {

@@ -23,6 +23,7 @@ struct State {
     bool earlier = false;              // earlier runs count on the boards
     int open = 1;                      // the running map: 1 unfinished, 0 finished by riolu
     std::vector<std::string> here;     // others who drive it
+    std::string ended;                 // this board was ended by its maker
     bool oldSite = false;              // knows neither "create" nor "join"
 };
 inline State& state() {
@@ -55,7 +56,7 @@ inline std::string board(const std::string& id, const std::string& site) {
              ",\"hasRecord\":true,\"imageUrl\":\"\",\"uploadUrl\":\"https://tmnf.exchange/replayupload/" + std::to_string(1000 + i) + "\",\"holder\":" + holder(i) + "}";
     }
     return "{\"ok\":true,\"board\":{\"id\":\"" + id + "\",\"kind\":\"private\",\"title\":\"" + (id == "b1" ? "Friday bingo" : "Second board") +
-           "\",\"size\":5,\"startsAt\":\"2026-12-01T00:00:00.000Z\",\"endsAt\":\"2099-01-01T00:00:00.000Z\",\"joined\":true,\"teamCount\":0,\"teamSize\":0,\"verify\":\"" + state().verify +
+           "\",\"size\":5,\"startsAt\":\"2026-12-01T00:00:00.000Z\",\"endsAt\":\"" + (state().ended == id ? "2026-01-01T00:00:00.000Z" : "2099-01-01T00:00:00.000Z") + "\",\"owner\":" + (id == "p-new" ? "true" : "false") + ",\"joined\":true,\"teamCount\":0,\"teamSize\":0,\"verify\":\"" + state().verify +
            "\",\"earlier\":" + (state().earlier ? "true" : "false") + ",\"myTeam\":null},\"tiles\":[" + t + "],\"lines\":[{\"kind\":\"row\",\"n\":4,\"block\":0,\"indices\":[20,21,22,23,24],\"color\":\"#c98500\",\"mine\":false}],"
            "\"ladder\":[{\"place\":1,\"name\":\"riolu\",\"color\":\"#c98500\",\"tiles\":5,\"lines\":1,\"points\":10,\"mine\":false},"
            "{\"place\":2,\"name\":\"me\",\"color\":\"#3987e5\",\"tiles\":4,\"lines\":0,\"points\":4,\"mine\":true}],\"teams\":[]}";
@@ -96,6 +97,11 @@ inline int32_t __cdecl fetch(const char* urlC, int32_t follow, faketmx::PutFn pu
         if (t <= 0) return answer(200, "{\"ok\":true,\"captured\":false,\"reason\":\"no-replay\",\"best\":null}");
         s.mine[idx] = t;
         return answer(200, "{\"ok\":true,\"captured\":true,\"replayTime\":" + std::to_string(t) + ",\"previous\":null,\"team\":null}");
+    }
+    if (r.find("\"action\":\"end\"") != std::string::npos) {
+        if (r.find("\"board\":\"p-new\"") == std::string::npos) return answer(403, "{\"error\":\"Only the one who made the board can end it.\"}");
+        s.ended = "p-new";
+        return answer(200, "{\"ok\":true,\"board\":\"p-new\"}");
     }
     const bool create = r.find("\"action\":\"create\"") != std::string::npos;
     if (create || r.find("\"action\":\"join\"") != std::string::npos) {

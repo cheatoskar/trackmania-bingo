@@ -20,6 +20,7 @@ The plugin draws the card itself; nothing but the map requests to TMX leaves the
 - **Old replays** (New board, with "Finish"): "Count" makes a board where runs from before it count too. Each player's plugin reads the headers of the autosaves on the PC, asks TMX once for the ids of the board's maps and sends the best time for every tile it would take. Nothing is uploaded to TMX, only the times go to 100tmx.com. Replays with "TAS" in the file or driver name are left out. The date and the driver are not checked: it is a board for friends.
 - **Invite** copies the board's link, **Join** takes one. On a board with teams the player picks a side first. Packs, single maps picked by hand and larger boards are on the website (**Website**).
 - The page shows your running boards, the holders in their colours, full lines, teams and standings, and refreshes every 45 s while it or the widget is on screen.
+- **End** (only for the one who made the board, after a question) closes it for everybody. An ended board stays on the page for a day with its result: who won, the standings, the tiles.
 - **Play** starts a tile's map. A tile of another game is dark and says where it plays; **Start** lets TM Horizon start that game with the map (it has to be open and new enough, and the game installed).
 - Which times count is the board's choice (`verify` on the website):
   - `trust` and `game` boards take the time from the game: a finish that beats the holder is sent at once. If the site is busy or away, the time is kept and sent again, up to five times.

@@ -92,6 +92,7 @@ struct BoardInfo {
     bool weekly = false;
     int size = 5, teams = 0;
     int64_t endsAt = 0; // unix, 0 unknown
+    bool owner = false; // made by this player (only in an opened board)
 };
 struct Holder {
     bool held = false, mine = false, ours = false; // ours: mine, or my team's
@@ -131,6 +132,8 @@ struct Hit { // the running map is a tile of a board
 
 int64_t parseIsoTime(const std::string& s);     // "2026-12-28T00:00:00.000Z" -> unix, 0 bad
 int64_t parseColour(const std::string& s);      // "#3987e5" -> 0x3987e5, -1 bad
+// "riolu wins", "Red and Blue tie", "Nobody took a tile": the first places of an ended board.
+std::string resultLine(const Board& b);
 std::string timeLeft(int64_t seconds);          // "3 d 4 h", "2 h 10 min", "5 min", "closed"
 std::string driven(int64_t ms);                 // "12:05", "1:02:33"
 

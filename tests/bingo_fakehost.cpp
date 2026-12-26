@@ -309,6 +309,15 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 3; i++) hook("pump");
         st = hook("state");
         check(field(st, "form") == 0 && field(st, "board") == 1 && strField(st, "boardid") == "p-new" && fakesite::count("\"verify\":\"game\"") == 1, "a new board opens at once");
+        frame("online", 3);
+        const size_t toasts = chost::toasts.size();
+        hook("end");
+        for (int i = 0; i < 4; i++) hook("pump");
+        check(fakesite::count("\"action\":\"end\"") == 1 && chost::toasts.size() == toasts + 1 && chost::toasts.back().title.find(" is over") != std::string::npos && chost::toasts.back().text == "riolu wins",
+              "its maker ends it: the result is said once");
+        frame("online", 3);
+        for (int i = 0; i < 3; i++) hook("pump");
+        check(chost::toasts.size() == toasts + 1 && field(hook("state"), "board") == 1, "and the board stays on the page");
         hook("form 2");
         frame("online", 3);
         hook("join https://100tmx.com/events/bingo/p-friend");

@@ -103,6 +103,17 @@ int main(int argc, char** argv) {
     check(parseIsoTime("2026-12-25T00:00:00.000Z") == 1798156800 && parseIsoTime("1970-01-01T00:01:00Z") == 60 && parseIsoTime("soon") == 0, "ISO time");
     check(parseColour("#3987e5") == 0x3987e5 && parseColour("red") == -1 && parseColour("#12345g") == -1, "colour");
     check(timeLeft(2 * 86400 + 3 * 3600) == "2 d 3 h" && timeLeft(3700) == "1 h 1 min" && timeLeft(20) == "1 min" && timeLeft(0) == "closed", "time left");
+    {
+        Board b;
+        const auto who = [](const char* name, int points) { Standing s; s.name = name; s.points = points; return s; };
+        check(resultLine(b) == "Nobody took a tile", "result: nobody");
+        b.players = {who("ann", 7), who("bob", 4)};
+        check(resultLine(b) == "ann wins", "result: a winner");
+        b.players[1].points = 7;
+        check(resultLine(b) == "ann and bob tie", "result: a tie");
+        b.teams = {who("Red", 3), who("Blue", 9)};
+        check(resultLine(b) == "Blue wins", "result: the teams count on a team board");
+    }
     check(driven(65000) == "1:05" && driven(3725000) == "1:02:05", "driven");
 
     // the site
