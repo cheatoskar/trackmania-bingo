@@ -152,9 +152,14 @@ int main(int argc, char** argv) {
         std::string st = hook("draw");
         check(field(st, "solo") == 1 && field(st, "size") == 3 && field(st, "done") == 0 && field(st, "spares") == 10, "a 3x3 card with ten spare maps");
         check(faketmx::count("uploadedbefore=") == 3 && faketmx::count("primarytype=0") == 3, "three requests, each up to a random day, races only");
+        for (int i = 0; i < 4; i++) {
+            frame("card");
+            hook("pump");
+        }
+        check(field(hook("state"), "thumbs") > 0, "the widget loads its pictures without the page");
         frame("solo", 4);
         st = hook("state");
-        check(field(st, "thumbs") > 0, "pictures");
+        check(field(st, "thumbs") == 9, "pictures");
         const std::string first = hook("uid 4");
         hook("swap 4");
         check(hook("uid 4") != first && field(hook("state"), "spares") == 9, "Swap takes a spare map");
