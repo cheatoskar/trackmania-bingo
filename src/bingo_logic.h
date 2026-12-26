@@ -165,7 +165,7 @@ struct NewBoard {
     int teams = 0;                  // 0, or 2..4 sides the players pick
     bool earlier = true;            // with gameTimes: runs from before the board count
     bool gameTimes = true;          // the game's time takes a tile; false: a replay on TMX
-    int hours = 24;
+    int minutes = 1440; // how long it is open
     std::string title;
 };
 struct LengthChoice {

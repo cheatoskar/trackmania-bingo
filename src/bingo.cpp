@@ -1596,10 +1596,12 @@ void drawNewBoard(const ck::Palette& pal, const ck::Look& L) {
     const int t = ck::segmented(L, "##teams", teams, 4, b.teams < 2 ? 0 : b.teams - 1, ImGui::GetFrameHeight());
     b.teams = t <= 0 ? 0 : t + 1;
     formLabel(pal, "Open for");
-    static const char* const spans[] = {"3 hours", "1 day", "1 week"};
-    static const int hours[] = {3, 24, 168};
-    const int h = ck::segmented(L, "##hours", spans, 3, b.hours <= 3 ? 0 : b.hours <= 24 ? 1 : 2, ImGui::GetFrameHeight());
-    b.hours = hours[std::min(2, std::max(0, h))];
+    static const char* const spans[] = {"30 min", "1 h", "3 h", "1 day", "1 week"};
+    static const int minutes[] = {30, 60, 180, 1440, 10080};
+    int span = 0;
+    while (span < 4 && minutes[span] < b.minutes) span++;
+    span = ck::segmented(L, "##hours", spans, 5, span, ImGui::GetFrameHeight());
+    b.minutes = minutes[std::min(4, std::max(0, span))];
     formLabel(pal, "Length");
     const char* lens[8];
     const int nl = std::min(bingo::kBoardLengthCount, 8);

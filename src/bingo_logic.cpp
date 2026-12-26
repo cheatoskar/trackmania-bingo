@@ -513,11 +513,18 @@ std::string quote(const std::string& s) {
 }
 } // namespace
 
+// The site takes hours, in quarters: 30 -> "0.50"
+static std::string hoursText(int minutes) {
+    char t[24];
+    snprintf(t, sizeof(t), "%d.%02d", minutes / 60, minutes % 60 * 100 / 60);
+    return t;
+}
+
 std::string createBody(const NewBoard& b) {
     std::string sites;
     for (const std::string& s : b.sites) sites += (sites.empty() ? "" : ",") + quote(s) + ":100";
     const int len = b.length > 0 && b.length < kBoardLengthCount ? kBoardLengths[b.length].maxBucket : -1;
-    return "{\"action\":\"create\",\"title\":" + quote(b.title) + ",\"hours\":" + std::to_string(b.hours) + ",\"config\":{\"size\":" + std::to_string(b.size) + ",\"sites\":{" +
+    return "{\"action\":\"create\",\"title\":" + quote(b.title) + ",\"hours\":" + hoursText(b.minutes) + ",\"config\":{\"size\":" + std::to_string(b.size) + ",\"sites\":{" +
            sites + "},\"difficulties\":[" + (b.difficulty >= 0 ? std::to_string(b.difficulty) : std::string()) + "],\"maxLength\":" + (len >= 0 ? std::to_string(len) : std::string("null")) +
            ",\"teams\":" + std::to_string(b.teams) + ",\"verify\":\"" + (b.gameTimes ? "game" : "any") + "\",\"earlier\":" + (b.gameTimes && b.earlier ? "true" : "false") + "}}";
 }

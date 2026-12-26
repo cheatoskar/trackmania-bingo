@@ -169,6 +169,9 @@ int main(int argc, char** argv) {
     std::string jerr;
     check(horizon::JsonParser::parse(createBody(nb), jb, jerr) && createBody(nb).find("\"sites\":{\"tmnf\":100,\"tmn\":100},\"difficulties\":[2],\"maxLength\":1,\"teams\":2,\"verify\":\"game\"") != std::string::npos,
           "a new board's settings");
+    check(createBody(nb).find("\"hours\":24.00,") != std::string::npos, "open for a day");
+    nb.minutes = 30;
+    check(createBody(nb).find("\"hours\":0.50,") != std::string::npos, "open for half an hour");
     nb.length = nb.teams = 0;
     nb.difficulty = -1;
     nb.gameTimes = false;
