@@ -40,6 +40,7 @@
 #include "horizon_imgui.h"
 #include "horizon_plugin.h"
 #include "ckui.h"
+#include "widgethead.h"
 #include "common/json.h"
 #include "bingo_logic.h"
 #include "earlier_runs.h"
@@ -136,6 +137,8 @@ struct Draw { // a card (or a swap) being drawn
 unsigned g_serial = 0;
 bool g_showSetup = false;
 int g_selSolo = -1, g_selBoard = -1;
+uint64_t g_icon = 0; // the module's picture, for the widget
+bool g_iconTried = false;
 int g_pick = 0; // the tile clicked in the widget: its TMX id, 0 none
 uint64_t g_lastTick = 0, g_lastSave = 0;
 bool g_soloDirty = false;
@@ -1151,6 +1154,10 @@ void syncKey() {
 void pump() {
     if (!g_host || !g_enabled) return;
     syncKey();
+    if (!g_iconTried) {
+        g_iconTried = true;
+        g_icon = widgethead::loadIcon(g_host, &g_iconTried);
+    }
     for (tmx::Net* net : {&g_net, &g_siteNet}) {
         tmx::NetResult res;
         while (net->poll(res)) {
@@ -1927,8 +1934,8 @@ void drawMini(const ck::Look& L, const ck::Palette& pal, const std::vector<Cell>
     const float cw = std::floor((side - gap * static_cast<float>(size - 1)) / static_cast<float>(size));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    ImFont* f = ck::font(L, ck::kFontBold);
-    const float fs = std::max(8.0f, cw * 0.34f), t = std::max(1.0f, std::floor(2.0f * s));
+    ImFont* f = ck::font(L, ck::kFontBody);
+    const float fs = std::max(8.0f, ImGui::GetFontSize() * 0.8f), t = std::max(1.0f, std::floor(2.0f * s));
     for (size_t i = 0; i < cells.size(); i++) {
         const Cell& c = cells[i];
         const ImVec2 p(p0.x + static_cast<float>(static_cast<int>(i) % size) * (cw + gap), p0.y + static_cast<float>(static_cast<int>(i) / size) * (cw + gap));
@@ -1941,9 +1948,14 @@ void drawMini(const ck::Look& L, const ck::Palette& pal, const std::vector<Cell>
         ImGui::PopID();
         dl->AddRectFilled(p, q, ck::u32(pal.surface3));
         if (!g_thumbs.peek(thumbKey(*c.site, c.t->id))) {
-            const std::string in = initials(c.t->name);
-            const ImVec2 ts = ck::textSize(f, fs, in);
-            ck::text(dl, f, fs, ImVec2(p.x + (cw - ts.x) * 0.5f, p.y + (cw - ts.y) * 0.5f), ck::u32(pal.muted, c.held ? 0.0f : 0.75f), in);
+            // no picture (yet): the name in small print, on a tile too small for it the first letters
+            const bool roomy = cw >= fs * 4.5f;
+            const std::string in = roomy ? c.t->name : initials(c.t->name);
+            const float pad = std::floor(4.0f * s), wrap = roomy ? cw - pad * 2.0f : 0.0f;
+            const ImVec2 ts = f->CalcTextSizeA(fs, FLT_MAX, wrap, in.c_str());
+            const ImVec4 clip(p.x, p.y, q.x, q.y);
+            if (!c.held)
+                dl->AddText(f, fs, ImVec2(roomy ? p.x + pad : p.x + (cw - ts.x) * 0.5f, p.y + std::max(pad, (cw - ts.y) * 0.5f)), ck::u32(pal.muted), in.c_str(), nullptr, wrap, &clip);
         }
         drawPicture(dl, c, p, ImVec2(cw, cw));
         if (c.held) {
@@ -1969,12 +1981,42 @@ void drawMini(const ck::Look& L, const ck::Palette& pal, const std::vector<Cell>
     ImGui::Dummy(ImVec2(full, full));
 }
 
+// Who is ahead: colour, name, points. The first five; the player's own line is always one of them.
+void drawScores(const ck::Look& L, const ck::Palette& pal, const std::vector<bingo::Standing>& v, float side) {
+    if (v.empty()) return;
+    const float fs = ImGui::GetFontSize(), small = fs * 0.88f, row = std::floor(fs * 1.35f), bar = std::max(3.0f, std::floor(fs * 0.22f));
+    ImFont *body = ck::font(L, ck::kFontBody), *bold = ck::font(L, ck::kFontBold);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const size_t n = std::min<size_t>(v.size(), 5);
+    size_t own = 0;
+    while (own < v.size() && !v[own].mine) own++;
+    ImGui::Dummy(ImVec2(side, 2.0f));
+    for (size_t i = 0; i < n; i++) {
+        const bingo::Standing& e = v[i + 1 == n && own < v.size() && own >= n ? own : i];
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const std::string pts = std::to_string(e.points);
+        const float uw = ck::textSize(body, small, " pts").x, pw = ck::textSize(bold, fs, pts).x;
+        dl->AddRectFilled(ImVec2(p.x, p.y + 2.0f), ImVec2(p.x + bar, p.y + row - 3.0f), e.colour >= 0 ? rgb(e.colour, 1.0f) : ck::u32(pal.muted));
+        const float x = p.x + bar + fs * 0.45f;
+        ImFont* nf = e.mine ? bold : body;
+        ck::text(dl, nf, fs, ImVec2(x, p.y), ck::u32(e.mine ? pal.text : pal.text2), fitText(nf, fs, e.name, p.x + side - uw - pw - fs * 0.5f - x));
+        ck::text(dl, bold, fs, ImVec2(p.x + side - uw - pw, p.y), ck::u32(pal.text), pts);
+        ck::text(dl, body, small, ImVec2(p.x + side - uw, p.y + (fs - small) * 0.8f), ck::u32(pal.muted), " pts");
+        ImGui::SetCursorScreenPos(p);
+        ImGui::Dummy(ImVec2(side, row));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%d tiles, %d lines", e.tiles, e.lines);
+        ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + row));
+    }
+    ImGui::Dummy(ImVec2(side, 1.0f));
+}
+
 void HORIZON_CALL drawWidget(void*) {
     if (!g_enabled || !g_host) return;
     const HorizonImGuiFrame frame(g_host); // draws into a video's frame too
     beginFrame();
     const ck::Palette pal = ck::palette(g_host);
-    const ck::Look L = ck::look(g_host);
+    ck::Look L = ck::look(g_host);
+    const widgethead::CalmText calm;
     const float s = S(), fs = ImGui::GetFontSize(), small = fs * 0.88f;
     const bool live = g_haveBoard && !over(g_board.info);
     const bool online = live && (g_mode == 1 || !g_solo.active);
@@ -1991,20 +2033,17 @@ void HORIZON_CALL drawWidget(void*) {
     const float side = std::floor((210.0f * s - gap * (n - 1.0f)) / n) * n + gap * (n - 1.0f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImFont* body = ck::font(L, ck::kFontBody);
-    ImFont* mono = ck::font(L, ck::kFontMono);
 
-    // title, and on the right what is taken and how long the board is open
-    const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    const float titleH = ck::drawWidgetTitle(L, dl, p0, side, "Bingo", fs * 1.25f, ck::u32(pal.text));
-    if (!cells.empty()) {
+    // the head: how long the board is open, alone what is taken
+    std::string right;
+    if (online && g_board.info.endsAt > 0) {
+        right = bingo::timeLeft(g_board.info.endsAt - unixNow());
+    } else if (!cells.empty()) {
         int taken = 0;
         for (const Cell& c : cells) taken += c.held ? 1 : 0;
-        std::string right = std::to_string(taken) + "/" + std::to_string(cells.size());
-        if (online && g_board.info.endsAt > 0) right = bingo::timeLeft(g_board.info.endsAt - unixNow()) + "   " + right;
-        const ImVec2 ts = ck::textSize(mono, small, right);
-        ck::text(dl, mono, small, ImVec2(p0.x + side - ts.x, p0.y + std::max(0.0f, (fs * 1.25f - ts.y) * 0.5f)), ck::u32(pal.muted), right);
+        right = std::to_string(taken) + "/" + std::to_string(cells.size());
     }
-    ImGui::Dummy(ImVec2(side, titleH + 2.0f * s));
+    widgethead::draw(L, calm.ratio(), g_icon, "Bingo", side, right, ck::u32(pal.muted), false);
     if (cells.empty()) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
         ck::text(dl, body, small, p, ck::u32(pal.muted), "No card yet");
@@ -2012,6 +2051,8 @@ void HORIZON_CALL drawWidget(void*) {
         return;
     }
     drawMini(L, pal, cells, size, online ? g_board.lines : bingo::fullLines(g_solo), side);
+    if (online) drawScores(L, pal, g_board.teams.empty() ? g_board.players : g_board.teams, side);
+    L.scale *= calm.ratio(); // the button below, as large as its text
 
     // the picked tile with Play, else the running map if it is on the card: its name, and what takes the tile
     const Cell *cur = nullptr, *pick = nullptr;
@@ -2056,6 +2097,9 @@ void HORIZON_CALL drawWidget(void*) {
 void releaseAllTextures() {
     std::vector<Thumb> all;
     g_thumbs.clear(&all);
+    if (g_icon) releaseTex(g_icon);
+    g_icon = 0;
+    g_iconTried = false;
     for (const Thumb& t : all) releaseTex(t.tex);
     for (uint64_t t : g_deferred) releaseTex(t);
     g_deferred.clear();
@@ -2189,11 +2233,11 @@ HORIZON_EXPORT int32_t HORIZON_CALL HorizonPlugin_Init(const HorizonHostApi* hos
     d.key = "card";
     d.title = "Bingo card";
     d.icon = HZ_ICON_LAYOUT_GRID;
-    d.flags = HORIZON_PANEL_HUD | HORIZON_PANEL_START_HIDDEN | HORIZON_PANEL_ON_MAP | HORIZON_PANEL_IN_RACE | HORIZON_PANEL_VIDEO;
+    d.flags = HORIZON_PANEL_HUD | HORIZON_PANEL_START_HIDDEN | HORIZON_PANEL_ON_MAP | HORIZON_PANEL_IN_RACE | HORIZON_PANEL_VIDEO | HORIZON_PANEL_CLICKS;
     d.draw = &drawWidget;
     d.default_x = 0.88f;
     d.default_y = 0.30f;
-    d.default_bg = 80;
+    d.default_bg = 100;
     host->register_panel(host->plugin, &d);
     host->log(host->plugin, HORIZON_LOG_INFO, "---- bingo %s start (%s, solo card: %s, 100tmx.com: %s) ----", kVersion, tmx::siteHost(g_gameSite).c_str(),
               g_solo.active ? "yes" : "no", linked() ? "connected" : "not connected");
