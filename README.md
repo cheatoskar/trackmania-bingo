@@ -56,7 +56,7 @@ A board with the rule "TMX replay" wants your replay on TMX. Three ways to get i
 |---|---|---|
 | By hand | a TMX account | **Upload** on the tile opens the map's upload page |
 | [TM Horizon](https://github.com/cheatoskar/tm-horizon), the launcher | the launcher open, signed in to TMX | switch on **Settings > TMX upload** for the game |
-| Browser extension [TMX Universal Track Downloader](https://github.com/cheatoskar/TMX-Downloader) | a browser signed in to TMX | switch on the module **TMX Upload** in the Horizon menu, press connect in the extension's box on TMX's upload page, then **Allow** in the game |
+| Browser extension [TMX Universal Track Downloader](https://github.com/cheatoskar/TMX-Downloader) | a browser signed in to TMX | switch on the module **TMX Upload** in the Horizon menu, then press connect in the extension's box on TMX's upload page |
 
 One of them is enough. TMX does not take a replay that is slower than the one you already have there, so such a board is best played on maps you have not finished yet.
 

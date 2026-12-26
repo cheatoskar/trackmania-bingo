@@ -136,6 +136,7 @@ struct Draw { // a card (or a swap) being drawn
 unsigned g_serial = 0;
 bool g_showSetup = false;
 int g_selSolo = -1, g_selBoard = -1;
+int g_pick = 0; // the tile clicked in the widget: its TMX id, 0 none
 uint64_t g_lastTick = 0, g_lastSave = 0;
 bool g_soloDirty = false;
 bingo::Rng g_rng;
@@ -352,8 +353,10 @@ void playOther(const std::string& site, const Track& t) {
         g_otherWait.t = t;
         g_otherWait.until = tickMs() + kOpenLauncherMs;
         setMsg("Opening TM Horizon...", 0);
-        g_lastUrl = "tmhub://";
-        if (g_openLinks) ShellExecuteW(nullptr, L"open", L"tmhub://", nullptr, nullptr, SW_SHOWNOACTIVATE);
+        // the page of that game: a link without a target is an error there
+        const std::string id = site == "tmo" ? "tm-original" : site == "tms" ? "tm-sunrise" : site == "tmn" ? "tmn-eswc" : site == "tmuf" ? "tmuf" : "tmnf";
+        g_lastUrl = "tmhub://game/" + id;
+        if (g_openLinks) ShellExecuteA(nullptr, "open", g_lastUrl.c_str(), nullptr, nullptr, SW_SHOWNOACTIVATE);
         return;
     }
     g_otherWait.active = false;
@@ -1261,12 +1264,12 @@ void drawPicture(ImDrawList* dl, const Cell& c, ImVec2 p, ImVec2 size) {
     if (tmx::knownSite(*c.site) && c.t->thumbnail && !g_noThumb.count(key) && !g_thumbInflight.count(key)) g_wanted.push_back(Wanted{key, *c.site, *c.t});
 }
 
-// The card. Returns the clicked tile or -1. pictures off: the small widget (colours only).
-int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, const std::vector<bingo::Line>& lines, float side, int selected, bool pictures) { // pictures: the page's big grid with names and clicks; else the widget
+// The page's card. Returns the clicked tile or -1.
+int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, const std::vector<bingo::Line>& lines, float side, int selected) {
     const float s = S();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
-    const float gap = std::max(1.0f, (pictures ? (size > 6 ? 3.0f : 5.0f) : 2.0f) * s);
+    const float gap = std::max(1.0f, (size > 6 ? 3.0f : 5.0f) * s);
     const float cw = std::floor((side - gap * static_cast<float>(size - 1)) / static_cast<float>(size));
     ImFont* f = ck::font(g_host, ck::kFontSmall);
     const float fs = ImGui::GetFontSize() * (size > 6 ? 0.72f : 0.82f);
@@ -1276,38 +1279,31 @@ int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, 
         const ImVec2 p(p0.x + static_cast<float>(static_cast<int>(i) % size) * (cw + gap), p0.y + static_cast<float>(static_cast<int>(i) / size) * (cw + gap));
         const ImVec2 q = p + ImVec2(cw, cw);
         bool hot = false;
-        if (pictures) {
-            ImGui::SetCursorScreenPos(p);
-            ImGui::PushID(static_cast<int>(i));
-            if (ImGui::InvisibleButton("tile", ImVec2(cw, cw))) clicked = static_cast<int>(i);
-            hot = ImGui::IsItemHovered();
-            if (hot && ImGui::BeginTooltip()) {
-                ImGui::TextUnformatted(c.t->name.c_str());
-                if (!c.foot.empty()) ImGui::TextUnformatted(c.foot.c_str());
-                ImGui::EndTooltip();
-            }
-            ImGui::PopID();
+        ImGui::SetCursorScreenPos(p);
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::InvisibleButton("tile", ImVec2(cw, cw))) clicked = static_cast<int>(i);
+        hot = ImGui::IsItemHovered();
+        if (hot && ImGui::BeginTooltip()) {
+            ImGui::TextUnformatted(c.t->name.c_str());
+            if (!c.foot.empty()) ImGui::TextUnformatted(c.foot.c_str());
+            ImGui::EndTooltip();
         }
-        dl->AddRectFilled(p, q, ck::u32(pictures ? pal.bg2 : pal.surface3));
-        if (pictures) {
-            dl->PushClipRect(p, q, true);
-            drawPicture(dl, c, p, ImVec2(cw, cw));
-            if (c.held) dl->AddRectFilled(p, q, ck::u32(c.colour, 0.38f));
-            const float pad = 4.0f * s, lh = fs * 1.2f;
-            const bool two = !c.foot.empty() && cw >= 66.0f * s;
-            const float bar = pad * 1.5f + lh * (two ? 2.0f : 1.0f);
-            if (cw >= 40.0f * s) {
-                dl->AddRectFilledMultiColor(ImVec2(p.x, q.y - bar - 14.0f * s), ImVec2(q.x, q.y - bar), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 165), IM_COL32(0, 0, 0, 165));
-                dl->AddRectFilled(ImVec2(p.x, q.y - bar), q, IM_COL32(0, 0, 0, 165));
-                ck::text(dl, f, fs, ImVec2(p.x + pad, q.y - bar + pad * 0.5f), IM_COL32(255, 255, 255, c.faint ? 150 : 255), fitText(f, fs, c.t->name, cw - pad * 2.0f));
-                if (two) ck::text(dl, f, fs, ImVec2(p.x + pad, q.y - bar + pad * 0.5f + lh), IM_COL32(210, 210, 210, 230), fitText(f, fs, c.foot, cw - pad * 2.0f));
-            }
-            dl->PopClipRect();
-        } else {
-            drawPicture(dl, c, p, ImVec2(cw, cw));
-            dl->AddRectFilled(p, q, c.held ? ck::u32(c.colour, 0.72f) : IM_COL32(0, 0, 0, 70)); // taken tiles stand out
+        ImGui::PopID();
+        dl->AddRectFilled(p, q, ck::u32(pal.bg2));
+        dl->PushClipRect(p, q, true);
+        drawPicture(dl, c, p, ImVec2(cw, cw));
+        if (c.held) dl->AddRectFilled(p, q, ck::u32(c.colour, 0.38f));
+        const float pad = 4.0f * s, lh = fs * 1.2f;
+        const bool two = !c.foot.empty() && cw >= 66.0f * s;
+        const float bar = pad * 1.5f + lh * (two ? 2.0f : 1.0f);
+        if (cw >= 40.0f * s) {
+            dl->AddRectFilledMultiColor(ImVec2(p.x, q.y - bar - 14.0f * s), ImVec2(q.x, q.y - bar), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 165), IM_COL32(0, 0, 0, 165));
+            dl->AddRectFilled(ImVec2(p.x, q.y - bar), q, IM_COL32(0, 0, 0, 165));
+            ck::text(dl, f, fs, ImVec2(p.x + pad, q.y - bar + pad * 0.5f), IM_COL32(255, 255, 255, c.faint ? 150 : 255), fitText(f, fs, c.t->name, cw - pad * 2.0f));
+            if (two) ck::text(dl, f, fs, ImVec2(p.x + pad, q.y - bar + pad * 0.5f + lh), IM_COL32(210, 210, 210, 230), fitText(f, fs, c.foot, cw - pad * 2.0f));
         }
-        if (c.held && pictures) dl->AddRect(p, q, ck::u32(c.colour), 0.0f, 0, 2.5f * s);
+        dl->PopClipRect();
+        if (c.held) dl->AddRect(p, q, ck::u32(c.colour), 0.0f, 0, 2.5f * s);
         if (c.current) dl->AddRect(p, q, IM_COL32(255, 255, 255, 255), 0.0f, 0, std::max(1.5f, 2.0f * s));
         if (hot || selected == static_cast<int>(i)) dl->AddRect(p, q, ck::u32(pal.accent), 0.0f, 0, 2.0f * s);
     }
@@ -1319,9 +1315,9 @@ int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, 
         const ImVec2 d((b.x - a.x) * 0.5f / static_cast<float>(l.cells.size() - 1), (b.y - a.y) * 0.5f / static_cast<float>(l.cells.size() - 1));
         a = a - d * 0.7f;
         b = b + d * 0.7f;
-        const float w = (pictures ? 5.0f : 3.0f) * s;
+        const float w = 5.0f * s;
         dl->AddLine(a, b, IM_COL32(0, 0, 0, 120), w + 2.0f * s);
-        dl->AddLine(a, b, l.colour >= 0 ? rgb(l.colour, 0.95f) : pictures ? ck::u32(pal.ok, 0.95f) : IM_COL32(255, 255, 255, 220), w);
+        dl->AddLine(a, b, l.colour >= 0 ? rgb(l.colour, 0.95f) : ck::u32(pal.ok, 0.95f), w);
     }
     ImGui::SetCursorScreenPos(p0);
     const float full = cw * static_cast<float>(size) + gap * static_cast<float>(size - 1);
@@ -1346,8 +1342,8 @@ void msgLine(const ck::Palette& pal) {
     colouredText(g_msg.kind == 1 ? pal.ok : g_msg.kind == 2 ? pal.warn : pal.muted, g_msg.text);
 }
 
-void playButton(const ck::Look& L, const ck::Palette& pal, const std::string& site, const Track& t) {
-    const float w = 120.0f * S();
+void playButton(const ck::Look& L, const ck::Palette& pal, const std::string& site, const Track& t, float width = 0) {
+    const float w = width > 0 ? width : 120.0f * S();
     if (!playable(site)) {
         colouredText(pal.muted, std::string("Plays in ") + gameName(site));
         ImGui::BeginDisabled(g_otherBusy || g_otherWait.active);
@@ -1567,7 +1563,7 @@ void HORIZON_CALL drawSoloPage(void*) {
         const Layout l = layout();
         std::vector<Cell> cells;
         soloCells(pal, cells);
-        const int k = drawCells(pal, cells, g_solo.size, bingo::fullLines(g_solo), l.side, g_selSolo, true);
+        const int k = drawCells(pal, cells, g_solo.size, bingo::fullLines(g_solo), l.side, g_selSolo);
         if (k >= 0) {
             g_selSolo = k;
             setMsg("", 0);
@@ -1894,7 +1890,7 @@ void HORIZON_CALL drawOnlinePage(void*) {
         const Layout l = layout();
         std::vector<Cell> cells;
         boardCells(pal, cells);
-        const int k = drawCells(pal, cells, g_board.info.size, g_board.lines, l.side, g_selBoard, true);
+        const int k = drawCells(pal, cells, g_board.info.size, g_board.lines, l.side, g_selBoard);
         if (k >= 0) {
             g_selBoard = k;
             setMsg("", 0);
@@ -1914,36 +1910,145 @@ void HORIZON_CALL drawOnlinePage(void*) {
 }
 
 // ---- widget: the card in small while driving
+// The first letters of a map's name, for a tile without a picture.
+std::string initials(const std::string& name) {
+    std::string out;
+    bool start = true;
+    for (char c : name) {
+        const bool word = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        if (word && start && out.size() < 2) out += c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c;
+        start = !word;
+    }
+    return out;
+}
+// The widget's grid: map pictures, taken tiles in their colour, the running map in the accent. A click picks a tile.
+void drawMini(const ck::Look& L, const ck::Palette& pal, const std::vector<Cell>& cells, int size, const std::vector<bingo::Line>& lines, float side) {
+    const float s = S(), gap = std::max(2.0f, std::floor(3.0f * s));
+    const float cw = std::floor((side - gap * static_cast<float>(size - 1)) / static_cast<float>(size));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    ImFont* f = ck::font(L, ck::kFontBold);
+    const float fs = std::max(8.0f, cw * 0.34f), t = std::max(1.0f, std::floor(2.0f * s));
+    for (size_t i = 0; i < cells.size(); i++) {
+        const Cell& c = cells[i];
+        const ImVec2 p(p0.x + static_cast<float>(static_cast<int>(i) % size) * (cw + gap), p0.y + static_cast<float>(static_cast<int>(i) / size) * (cw + gap));
+        const ImVec2 q = p + ImVec2(cw, cw);
+        ImGui::SetCursorScreenPos(p);
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::InvisibleButton("mini", ImVec2(cw, cw))) g_pick = g_pick == c.t->id ? 0 : c.t->id;
+        const bool hot = ImGui::IsItemHovered();
+        if (hot) ImGui::SetTooltip("%s", c.t->name.c_str());
+        ImGui::PopID();
+        dl->AddRectFilled(p, q, ck::u32(pal.surface3));
+        if (!g_thumbs.peek(thumbKey(*c.site, c.t->id))) {
+            const std::string in = initials(c.t->name);
+            const ImVec2 ts = ck::textSize(f, fs, in);
+            ck::text(dl, f, fs, ImVec2(p.x + (cw - ts.x) * 0.5f, p.y + (cw - ts.y) * 0.5f), ck::u32(pal.muted, c.held ? 0.0f : 0.75f), in);
+        }
+        drawPicture(dl, c, p, ImVec2(cw, cw));
+        if (c.held) {
+            dl->AddRectFilled(p, q, ck::u32(c.colour, 0.55f));
+            dl->AddRect(p, q, ck::u32(c.colour), 0.0f, 0, t);
+        }
+        if (c.current) {
+            dl->AddRect(p, q, IM_COL32(0, 0, 0, 200), 0.0f, 0, t * 2.0f);
+            dl->AddRect(p - ImVec2(1, 1), q + ImVec2(1, 1), ck::u32(pal.accent), 0.0f, 0, t);
+        }
+        if (hot || g_pick == c.t->id) dl->AddRect(p, q, IM_COL32(255, 255, 255, hot && g_pick != c.t->id ? 150 : 255), 0.0f, 0, t);
+    }
+    for (const bingo::Line& l : lines) {
+        const auto centre = [&](int i) {
+            return ImVec2(p0.x + static_cast<float>(i % size) * (cw + gap) + cw * 0.5f, p0.y + static_cast<float>(i / size) * (cw + gap) + cw * 0.5f);
+        };
+        const ImVec2 a = centre(l.cells.front()), b = centre(l.cells.back());
+        dl->AddLine(a, b, IM_COL32(0, 0, 0, 130), 5.0f * s);
+        dl->AddLine(a, b, l.colour >= 0 ? rgb(l.colour, 0.95f) : IM_COL32(255, 255, 255, 230), 3.0f * s);
+    }
+    const float full = cw * static_cast<float>(size) + gap * static_cast<float>(size - 1);
+    ImGui::SetCursorScreenPos(p0);
+    ImGui::Dummy(ImVec2(full, full));
+}
+
 void HORIZON_CALL drawWidget(void*) {
     if (!g_enabled || !g_host) return;
     const HorizonImGuiFrame frame(g_host); // draws into a video's frame too
     beginFrame();
     const ck::Palette pal = ck::palette(g_host);
+    const ck::Look L = ck::look(g_host);
+    const float s = S(), fs = ImGui::GetFontSize(), small = fs * 0.88f;
     const bool live = g_haveBoard && !over(g_board.info);
     const bool online = live && (g_mode == 1 || !g_solo.active);
-    if (!online && !g_solo.active) {
-        ImGui::Dummy(ImVec2(200.0f * S(), 0)); // a width to wrap at: without one every letter got its own line
-        ck::hint(pal, "No bingo card");
-        return;
-    }
     std::vector<Cell> cells;
-    std::string line;
     if (online) {
         g_drawnOnline = tickMs();
         boardCells(pal, cells);
-        for (const bingo::Hit& h : g_hits)
-            if (g_hitsUid == g_map.uid && h.board == g_board.info.id) line = h.holder.held && h.holder.time > 0 ? "Beat " + ck::fmtTime(h.holder.time) : std::string("Free tile");
-    } else {
+    } else if (g_solo.active) {
         soloCells(pal, cells);
-        const int i = bingo::tileByUid(g_solo, g_map.uid);
-        if (i >= 0) {
-            const int goal = bingo::goalTime(g_solo.goal, g_map.medals);
-            line = g_solo.tiles[static_cast<size_t>(i)].done ? std::string("Taken") : bingo::kGoals[g_solo.goal] + (goal > 0 ? " " + ck::fmtTime(goal) : std::string());
-        }
     }
-    const float side = 200.0f * S();
-    drawCells(pal, cells, online ? g_board.info.size : g_solo.size, online ? g_board.lines : bingo::fullLines(g_solo), side, -1, false);
-    if (!line.empty()) ImGui::TextUnformatted(line.c_str());
+    const int size = online ? g_board.info.size : g_solo.active ? g_solo.size : 5;
+    // whole tiles: the title and the lines under the card end where the card ends
+    const float gap = std::max(2.0f, std::floor(3.0f * s)), n = static_cast<float>(size);
+    const float side = std::floor((210.0f * s - gap * (n - 1.0f)) / n) * n + gap * (n - 1.0f);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImFont* body = ck::font(L, ck::kFontBody);
+    ImFont* mono = ck::font(L, ck::kFontMono);
+
+    // title, and on the right what is taken and how long the board is open
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const float titleH = ck::drawWidgetTitle(L, dl, p0, side, "Bingo", fs * 1.25f, ck::u32(pal.text));
+    if (!cells.empty()) {
+        int taken = 0;
+        for (const Cell& c : cells) taken += c.held ? 1 : 0;
+        std::string right = std::to_string(taken) + "/" + std::to_string(cells.size());
+        if (online && g_board.info.endsAt > 0) right = bingo::timeLeft(g_board.info.endsAt - unixNow()) + "   " + right;
+        const ImVec2 ts = ck::textSize(mono, small, right);
+        ck::text(dl, mono, small, ImVec2(p0.x + side - ts.x, p0.y + std::max(0.0f, (fs * 1.25f - ts.y) * 0.5f)), ck::u32(pal.muted), right);
+    }
+    ImGui::Dummy(ImVec2(side, titleH + 2.0f * s));
+    if (cells.empty()) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ck::text(dl, body, small, p, ck::u32(pal.muted), "No card yet");
+        ImGui::Dummy(ImVec2(side, small * 1.3f));
+        return;
+    }
+    drawMini(L, pal, cells, size, online ? g_board.lines : bingo::fullLines(g_solo), side);
+
+    // the picked tile with Play, else the running map if it is on the card: its name, and what takes the tile
+    const Cell *cur = nullptr, *pick = nullptr;
+    for (const Cell& c : cells) {
+        if (c.current) cur = &c;
+        if (g_pick && c.t->id == g_pick) pick = &c;
+    }
+    if (pick && pick != cur) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ck::text(dl, body, fs, ImVec2(p.x, p.y + 2.0f * s), ck::u32(pal.text), fitText(body, fs, pick->t->name, side));
+        ck::text(dl, body, small, ImVec2(p.x, p.y + 2.0f * s + fs * 1.25f), ck::u32(pal.muted), fitText(body, small, pick->foot, side));
+        ImGui::Dummy(ImVec2(side, 2.0f * s + fs * 1.25f + small * 1.35f));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + side);
+        playButton(L, pal, *pick->site, *pick->t, std::floor((side - ImGui::GetStyle().ItemSpacing.x) * 0.5f));
+        playState(pal, *pick->t);
+        ImGui::PopTextWrapPos();
+    } else if (cur) {
+        std::string line;
+        ImVec4 tone = pal.muted;
+        if (online) {
+            line = "Free, finish to take it";
+            for (const bingo::Hit& h : g_hits) {
+                if (g_hitsUid != g_map.uid || h.board != g_board.info.id || !h.holder.held) continue;
+                line = h.holder.ours ? std::string("Yours") : "Held by " + h.holder.name;
+                if (h.holder.time > 0) line = (h.holder.ours ? "Yours, " : "Beat ") + ck::fmtTime(h.holder.time) + (h.holder.ours ? std::string() : "  " + h.holder.name);
+                tone = h.holder.ours ? pal.ok : pal.warn;
+            }
+        } else {
+            const int goal = bingo::goalTime(g_solo.goal, g_map.medals);
+            line = cur->held ? std::string("Taken") : bingo::kGoals[g_solo.goal] + (goal > 0 ? "  " + ck::fmtTime(goal) : std::string());
+            if (cur->held) tone = pal.ok;
+        }
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ck::text(dl, body, fs, ImVec2(p.x, p.y + 2.0f * s), ck::u32(pal.text), fitText(body, fs, cur->t->name, side));
+        ck::text(dl, body, small, ImVec2(p.x, p.y + 2.0f * s + fs * 1.25f), ck::u32(tone), fitText(body, small, line, side));
+        ImGui::Dummy(ImVec2(side, 2.0f * s + fs * 1.25f + small * 1.25f));
+    }
     pumpThumbs(); // its pictures load without the page open
 }
 
@@ -2088,7 +2193,7 @@ HORIZON_EXPORT int32_t HORIZON_CALL HorizonPlugin_Init(const HorizonHostApi* hos
     d.draw = &drawWidget;
     d.default_x = 0.88f;
     d.default_y = 0.30f;
-    d.default_bg = 55;
+    d.default_bg = 80;
     host->register_panel(host->plugin, &d);
     host->log(host->plugin, HORIZON_LOG_INFO, "---- bingo %s start (%s, solo card: %s, 100tmx.com: %s) ----", kVersion, tmx::siteHost(g_gameSite).c_str(),
               g_solo.active ? "yes" : "no", linked() ? "connected" : "not connected");
@@ -2142,6 +2247,7 @@ HORIZON_EXPORT void HORIZON_CALL HorizonPlugin_OnEvent(const HorizonEvent* e) {
         if (!load && (uid.empty() || uid == g_map.uid)) break;
         g_map = Running();
         g_map.uid = uid;
+        g_pick = 0;
         g_map.name = e->map->name ? e->map->name : "";
         g_map.medals.author = e->map->author_time;
         g_map.medals.gold = e->map->gold_time;
