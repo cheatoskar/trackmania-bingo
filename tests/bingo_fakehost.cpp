@@ -190,6 +190,20 @@ int main(int argc, char** argv) {
         st = hook("state");
         check(field(st, "lines") == 1 && field(st, "points") == 8 && chost::toasts.back().title == "Bingo!", "a full row is a bingo");
         // online: never
+        // TMNF/TMUF: the map comes while the game still loads, the race a moment later
+        const auto loading = [&](int state) {
+            const std::string u = hook("uid 3");
+            mapLoaded(u, HORIZON_MODE_UNKNOWN);
+            HorizonMapInfo mi = chost::mapInfo("Test map", u.c_str(), 20000);
+            HorizonEvent e = chost::event(HORIZON_EVENT_GAME_STATE);
+            e.map = &mi;
+            e.game_state = static_cast<uint32_t>(state);
+            chost::gameState = state;
+            pEvent(&e);
+            return strField(hook("state"), "map");
+        };
+        check(loading(HORIZON_STATE_REPLAY).empty(), "a replay's map does not count");
+        check(!loading(HORIZON_STATE_SOLO_RACE).empty(), "a map picked in the game's menu counts once the race is there");
         mapLoaded(hook("uid 3"), HORIZON_MODE_NET);
         finish(1000, HORIZON_MODE_NET);
         check(field(hook("state"), "done") == 3, "a finish on a server takes nothing");

@@ -1877,6 +1877,7 @@ void HORIZON_CALL drawWidget(void*) {
     const bool live = g_haveBoard && !over(g_board.info);
     const bool online = live && (g_mode == 1 || !g_solo.active);
     if (!online && !g_solo.active) {
+        ImGui::Dummy(ImVec2(150.0f * S(), 0)); // a width to wrap at: without one every letter got its own line
         ck::hint(pal, "No bingo card");
         return;
     }
@@ -2013,7 +2014,7 @@ HORIZON_EXPORT int32_t HORIZON_CALL HorizonPlugin_Init(const HorizonHostApi* hos
     g_map = Running();
     g_enabled = true;
     begin();
-    host->subscribe(host->plugin, HORIZON_EVENT_BIT(HORIZON_EVENT_MAP_LOADED) | HORIZON_EVENT_BIT(HORIZON_EVENT_FINISH) | HORIZON_EVENT_BIT(HORIZON_EVENT_MENU_ENTERED));
+    host->subscribe(host->plugin, HORIZON_EVENT_BIT(HORIZON_EVENT_MAP_LOADED) | HORIZON_EVENT_BIT(HORIZON_EVENT_GAME_STATE) | HORIZON_EVENT_BIT(HORIZON_EVENT_RACE_START) | HORIZON_EVENT_BIT(HORIZON_EVENT_FINISH) | HORIZON_EVENT_BIT(HORIZON_EVENT_MENU_ENTERED));
 
     HorizonPanelDef d = {};
     d.size = sizeof(d);
@@ -2084,9 +2085,17 @@ HORIZON_EXPORT void HORIZON_CALL HorizonPlugin_OnEvent(const HorizonEvent* e) {
     if (!e || !g_host) return;
     switch (e->type) {
     case HORIZON_EVENT_MAP_LOADED:
+    case HORIZON_EVENT_GAME_STATE:
+    case HORIZON_EVENT_RACE_START: {
+        // TMNF/TMUF load the map before there is a race: only the next game state says that it is a solo run
+        const bool load = e->type == HORIZON_EVENT_MAP_LOADED;
+        const bool solo = e->type == HORIZON_EVENT_GAME_STATE ? e->game_state == HORIZON_STATE_SOLO_RACE : e->play_mode == HORIZON_MODE_SOLO;
+        if (load) g_map = Running();
+        if (!solo || e->is_online || !e->map) break;
+        const std::string uid = e->map->uid ? e->map->uid : "";
+        if (!load && (uid.empty() || uid == g_map.uid)) break;
         g_map = Running();
-        if (e->play_mode != HORIZON_MODE_SOLO || e->is_online || !e->map) break;
-        g_map.uid = e->map->uid ? e->map->uid : "";
+        g_map.uid = uid;
         g_map.name = e->map->name ? e->map->name : "";
         g_map.medals.author = e->map->author_time;
         g_map.medals.gold = e->map->gold_time;
@@ -2095,6 +2104,7 @@ HORIZON_EXPORT void HORIZON_CALL HorizonPlugin_OnEvent(const HorizonEvent* e) {
         g_hitsTries = 0; // tickOnline asks which boards have it, so its tile is known by the finish
         g_hitsRetry = 0;
         break;
+    }
     case HORIZON_EVENT_FINISH:
         if (!g_enabled || !e->is_local_player || e->is_online || e->play_mode != HORIZON_MODE_SOLO || e->time_ms <= 0 || g_map.uid.empty()) break;
         soloFinish(e->time_ms);
