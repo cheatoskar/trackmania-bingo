@@ -269,7 +269,7 @@ std::string playBlock() {
     return "";
 }
 bool canLeaveRace() {
-    if (!g_host || g_forever || !g_host->return_to_menu) return false;
+    if (!g_host || !g_host->return_to_menu) return false;
     if (g_host->is_online && g_host->is_online()) return false;
     const int st = g_host->get_game_state ? g_host->get_game_state() : HORIZON_STATE_UNKNOWN;
     if (st != HORIZON_STATE_SOLO_RACE && st != HORIZON_STATE_END_RACE) return false;
@@ -322,11 +322,41 @@ void HORIZON_CALL otherGameAnswer(void* user, int32_t status, const char*, const
                                                  : "Could not start the game",
            2);
 }
+// TM Horizon is closed: its own link opens it, and the map follows once it is connected (tickOther).
+struct OtherWait {
+    bool active = false;
+    std::string site;
+    Track t;
+    uint64_t until = 0;
+} g_otherWait;
+constexpr uint64_t kOpenLauncherMs = 60000;
+#pragma comment(lib, "advapi32.lib") // the registry
+bool launcherInstalled() {
+    static uint64_t asked = 0;
+    static bool there = false;
+    if (asked && tickMs() - asked < 5000) return there;
+    asked = tickMs() | 1;
+    HKEY k = nullptr;
+    there = RegOpenKeyExW(HKEY_CLASSES_ROOT, L"tmhub\\shell\\open\\command", 0, KEY_READ, &k) == ERROR_SUCCESS;
+    if (k) RegCloseKey(k);
+    return there;
+}
 void playOther(const std::string& site, const Track& t) {
     if (!launcherThere()) {
-        setMsg("Open TM Horizon to start other games", 2);
+        if (!ck::abiAtLeast(g_host, 3) || !g_host->bridge_state || g_host->bridge_state() == HORIZON_BRIDGE_OFF || !launcherInstalled()) {
+            setMsg("Needs TM Horizon", 2);
+            return;
+        }
+        g_otherWait.active = true;
+        g_otherWait.site = site;
+        g_otherWait.t = t;
+        g_otherWait.until = tickMs() + kOpenLauncherMs;
+        setMsg("Opening TM Horizon...", 0);
+        g_lastUrl = "tmhub://";
+        if (g_openLinks) ShellExecuteW(nullptr, L"open", L"tmhub://", nullptr, nullptr, SW_SHOWNOACTIVATE);
         return;
     }
+    g_otherWait.active = false;
     if (g_otherBusy) return;
     g_otherBusy = true;
     g_otherSite = site;
@@ -339,7 +369,18 @@ void playOther(const std::string& site, const Track& t) {
     }
 }
 
-// Play now, out of the running solo race (not on Forever), or as soon as the player is in the main menu.
+void tickOther() {
+    if (!g_otherWait.active) return;
+    if (launcherThere()) {
+        const OtherWait w = g_otherWait;
+        playOther(w.site, w.t);
+    } else if (tickMs() > g_otherWait.until) {
+        g_otherWait.active = false;
+        setMsg("TM Horizon did not answer", 2);
+    }
+}
+
+// Play now, out of the running solo race, or as soon as the player is in the main menu.
 void play(const std::string& site, const Track& t) {
     if (!playable(site)) {
         playOther(site, t);
@@ -442,6 +483,8 @@ void handlePlayLink(const Pending& p, const tmx::NetResult& res) {
     setMsg(err.empty() || st < 300 ? std::string("No play link from TMX") : err, 2);
 }
 
+uint64_t g_menuSince = 0;
+constexpr uint64_t kMenuSettleMs = 600;
 void pumpStart() {
     if (g_start.frames > 0 && --g_start.frames == 0) runStart();
     if (!g_later.active || !g_later.ready) return;
@@ -451,6 +494,8 @@ void pumpStart() {
         logf(HORIZON_LOG_INFO, "leaving the race for the next map -> %d", r);
         setMsg(r == HORIZON_OK ? "Leaving the race..." : "Leave the race first", r == HORIZON_OK ? 0 : 2);
     }
+    if (!playBlock().empty()) g_menuSince = tickMs();
+    if (g_forever && g_later.left && tickMs() - g_menuSince < kMenuSettleMs) return; // the menu opens first
     if (!g_mapBusy && g_start.frames == 0 && playBlock().empty()) {
         const Later l = g_later;
         g_later = Later();
@@ -1131,6 +1176,7 @@ void pump() {
         }
     }
     pumpStart();
+    tickOther();
     tickSolo();
     tickOnline();
 }
@@ -1216,7 +1262,7 @@ void drawPicture(ImDrawList* dl, const Cell& c, ImVec2 p, ImVec2 size) {
 }
 
 // The card. Returns the clicked tile or -1. pictures off: the small widget (colours only).
-int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, const std::vector<bingo::Line>& lines, float side, int selected, bool pictures) {
+int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, const std::vector<bingo::Line>& lines, float side, int selected, bool pictures) { // pictures: the page's big grid with names and clicks; else the widget
     const float s = S();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
@@ -1257,8 +1303,9 @@ int drawCells(const ck::Palette& pal, const std::vector<Cell>& cells, int size, 
                 if (two) ck::text(dl, f, fs, ImVec2(p.x + pad, q.y - bar + pad * 0.5f + lh), IM_COL32(210, 210, 210, 230), fitText(f, fs, c.foot, cw - pad * 2.0f));
             }
             dl->PopClipRect();
-        } else if (c.held) {
-            dl->AddRectFilled(p, q, ck::u32(c.colour));
+        } else {
+            drawPicture(dl, c, p, ImVec2(cw, cw));
+            dl->AddRectFilled(p, q, c.held ? ck::u32(c.colour, 0.72f) : IM_COL32(0, 0, 0, 70)); // taken tiles stand out
         }
         if (c.held && pictures) dl->AddRect(p, q, ck::u32(c.colour), 0.0f, 0, 2.5f * s);
         if (c.current) dl->AddRect(p, q, IM_COL32(255, 255, 255, 255), 0.0f, 0, std::max(1.5f, 2.0f * s));
@@ -1303,14 +1350,12 @@ void playButton(const ck::Look& L, const ck::Palette& pal, const std::string& si
     const float w = 120.0f * S();
     if (!playable(site)) {
         colouredText(pal.muted, std::string("Plays in ") + gameName(site));
-        if (!launcherThere()) {
-            ck::hint(pal, "TM Horizon can start it.");
-            return;
-        }
-        ImGui::BeginDisabled(g_otherBusy);
+        ImGui::BeginDisabled(g_otherBusy || g_otherWait.active);
         if (ck::button(L, "Start", ImVec2(w, 0), true)) playOther(site, t);
         ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Starts the other game with this map.");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", launcherThere() ? "Starts the other game with this map." : "Opens TM Horizon, which starts the other game.");
+        ImGui::SameLine();
+        if (ck::button(L, "TMX page", ImVec2(w, 0))) openLink(tmx::trackUrl(site, t.id));
         return;
     }
     if (g_later.active && g_later.t.id == t.id) {
@@ -1877,7 +1922,7 @@ void HORIZON_CALL drawWidget(void*) {
     const bool live = g_haveBoard && !over(g_board.info);
     const bool online = live && (g_mode == 1 || !g_solo.active);
     if (!online && !g_solo.active) {
-        ImGui::Dummy(ImVec2(150.0f * S(), 0)); // a width to wrap at: without one every letter got its own line
+        ImGui::Dummy(ImVec2(200.0f * S(), 0)); // a width to wrap at: without one every letter got its own line
         ck::hint(pal, "No bingo card");
         return;
     }
@@ -1896,9 +1941,10 @@ void HORIZON_CALL drawWidget(void*) {
             line = g_solo.tiles[static_cast<size_t>(i)].done ? std::string("Taken") : bingo::kGoals[g_solo.goal] + (goal > 0 ? " " + ck::fmtTime(goal) : std::string());
         }
     }
-    const float side = 150.0f * S();
+    const float side = 200.0f * S();
     drawCells(pal, cells, online ? g_board.info.size : g_solo.size, online ? g_board.lines : bingo::fullLines(g_solo), side, -1, false);
     if (!line.empty()) ImGui::TextUnformatted(line.c_str());
+    pumpThumbs(); // its pictures load without the page open
 }
 
 // ---------------------------------------------------------------- lifetime

@@ -21,7 +21,7 @@ The plugin draws the card itself; nothing but the map requests to TMX leaves the
 - **Invite** copies the board's link, **Join** takes one. On a board with teams the player picks a side first. Packs, single maps picked by hand and larger boards are on the website (**Website**).
 - The page shows your running boards, the holders in their colours, full lines, teams and standings, and refreshes every 45 s while it or the widget is on screen.
 - **End** (only for the one who made the board, after a question) closes it for everybody. An ended board stays on the page for a day with its result: who won, the standings, the tiles.
-- **Play** starts a tile's map. A tile of another game is dark and says where it plays; **Start** lets TM Horizon start that game with the map (it has to be open and new enough, and the game installed).
+- **Play** starts a tile's map. A tile of another game is dark and says where it plays; **Start** lets TM Horizon start that game with the map. If TM Horizon is closed, it is opened first. It has to be new enough, and the game installed. **TMX page** opens the map on TMX.
 - Which times count is the board's choice (`verify` on the website):
   - `trust` and `game` boards take the time from the game: a finish that beats the holder is sent at once. If the site is busy or away, the time is kept and sent again, up to five times.
   - `board` and `any` boards want a replay on TMX: **Upload** opens the map's upload page, **Check** lets the site look for it. A finish on such a tile says so.
@@ -33,7 +33,7 @@ The plugin draws the card itself; nothing but the map requests to TMX leaves the
 
 ## Play
 
-As in the TMX Browser ([its page](https://github.com/cheatoskar/horizon-client/blob/main/docs/plugins/tmx-browser.md)). ESWC, Sunrise and Original: the map is downloaded into `Downloaded\_Horizon\` and started with the host's `play_map_file`; in a solo race the plugin leaves the race first. TMNF/TMUF: TMX's one-time `tmtp` link goes to the game, from the main menu; pressed in a race, it waits until you are back in the menu.
+As in the TMX Browser ([its page](https://github.com/cheatoskar/horizon-client/blob/main/docs/plugins/tmx-browser.md)). ESWC, Sunrise and Original: the map is downloaded into `Downloaded\_Horizon\` and started with the host's `play_map_file`; in a solo race the plugin leaves the race first. TMNF/TMUF: TMX's one-time `tmtp` link goes to the game, from the main menu; pressed in a race, the plugin leaves the race first. With Competition Patch you leave it yourself.
 
 ## Rules
 

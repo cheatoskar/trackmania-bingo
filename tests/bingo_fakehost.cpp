@@ -173,14 +173,17 @@ int main(int argc, char** argv) {
         hook("pump");
         Sleep(30);
         check(field(hook("state"), "driven") > 0, "the driving time runs in a race on the card");
-        // in a race: legacy leaves it, Forever waits for the menu
+        // in a race: it is left (legacy: once the map is there), the map starts in the menu
         const size_t played = chost::playedMaps.size(), links = faketmx::state().links.size();
         const int returns = chost::menuReturns;
         hook("playsolo 1");
         for (int i = 0; i < 4; i++) hook("pump");
         check(field(hook("state"), "later") != 0 && chost::playedMaps.size() == played && faketmx::state().links.size() == links, "Play in a race waits");
-        check(chost::menuReturns == returns + (forever ? 0 : 1), forever ? "Forever: the player leaves the race" : "the race is left once the map is there");
+        check(chost::menuReturns == returns + 1, "the race is left");
         menu();
+        hook("pump");
+        if (forever) check(faketmx::state().links.size() == links, "the menu opens first");
+        Sleep(650);
         for (int i = 0; i < 4; i++) hook("pump");
         check(forever ? faketmx::state().links.size() == links + 1 : chost::playedMaps.size() == played + 1, "it starts in the menu");
         mapLoaded(hook("uid 1"));
@@ -303,8 +306,23 @@ int main(int argc, char** argv) {
         // a map of another game: TM Horizon starts that game, or says why not
         chost::bridgeStateValue = HORIZON_BRIDGE_SEARCHING;
         hook("playboard 24");
-        check(strField(hook("state"), "msg") == "Open TM Horizon to start other games", "a map of another game needs TM Horizon");
+        const std::string om = strField(hook("state"), "msg");
+        check(om == "Opening TM Horizon..." || om == "Needs TM Horizon", "a map of another game opens TM Horizon, or says that it is missing");
+        const bool opened = om == "Opening TM Horizon...";
+        chost::bridgeHandler = [](const std::string&, const std::string&, std::string* type, std::string* body) {
+            *type = "application/json";
+            *body = "{\"ok\":true}";
+            return 200;
+        };
+        chost::bridgeCalls.clear();
+        hook("pump");
+        check(chost::bridgeCalls.empty(), "nothing is asked before TM Horizon is there");
         chost::bridgeStateValue = HORIZON_BRIDGE_CONNECTED;
+        frame("online", 2);
+        for (int i = 0; i < 3; i++) hook("pump");
+        size_t starts = 0;
+        for (const auto& c : chost::bridgeCalls) starts += c.path == "/v1/map/start" ? 1 : 0;
+        check(starts == (opened ? 1u : 0u), "the map follows once, when TM Horizon is connected");
         static int answer;
         static std::string error;
         chost::bridgeHandler = [](const std::string&, const std::string&, std::string* type, std::string* body) {
