@@ -1,0 +1,7 @@
+executable: BingoMod.dll
+dependencies:
+  - id: CoreMod
+    version: ^1.0.1
+  - id: Horizon Host
+    version: ^0.4.7
+changelog: '- {VERSION}: Trackmania Bingo Plugin: a bingo card of TMX maps, alone or with friends on 100tmx.com. Runs in the Horizon Client (press Insert, then Bingo). Changes nothing in the game itself.'

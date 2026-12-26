@@ -1,4 +1,4 @@
-# Trackmania Bingo Mode {VERSION}
+# Trackmania Bingo Plugin {VERSION}
 
 A bingo card made of TMX maps, inside the game. A plugin for the Horizon Client.
 
@@ -10,7 +10,9 @@ The "with Horizon Client" zip contains the Horizon Client {HOSTVERSION} and the 
 2. Double-click Horizon-Install.cmd. An existing dinput8.dll of another mod becomes dinput8.chain.dll and keeps working.
 3. Start the game, press Insert and open Bingo.
 
-If you already have the Horizon Client, use the "plugin" zip: unzip it into the game folder, so that the files land in horizon\plugins\bingo\. Nations Forever and United Forever (TMLoader): put the bingo folder into Horizon Host\<version>\plugins\.
+If you already have the Horizon Client, use the "plugin" zip: unzip it into the game folder, so that the files land in horizon\plugins\bingo\.
+
+Nations Forever and United Forever: use the "ModLoader" zip. Unzip it into %LOCALAPPDATA%\TMLoader\database\TmForever\products\, tick Trackmania Bingo Plugin and Horizon Host (0.4.7 or newer) and press Play.
 
 ## Play
 

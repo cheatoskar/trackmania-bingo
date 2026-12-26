@@ -1,10 +1,10 @@
-# Trackmania Bingo Mode
+# Trackmania Bingo Plugin
 
 A bingo card made of TMX maps, played inside the old TrackMania games: alone, or with friends on a shared board. Finish a map, take its tile, get a row.
 
 Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United Forever. It is a plugin for the [Horizon Client](https://github.com/cheatoskar/horizon-client).
 
-> Working title, not released yet.
+> Not released yet.
 
 ## What it does
 
@@ -24,7 +24,7 @@ How everything works in detail: [docs/bingo.md](docs/bingo.md).
 
 **You already have Horizon Client**: unzip `Trackmania-Bingo-<version>-plugin.zip` into the game folder, so that the files land in `horizon\plugins\bingo\`.
 
-**Nations Forever and United Forever**: install Horizon Client in TMLoader first, then put the `bingo` folder from the plugin zip into `Horizon Host\<version>\plugins\`.
+**Nations Forever and United Forever**, as a mod of its own in the ModLoader (TMLoader): unzip `Trackmania-Bingo-<version>-ModLoader.zip` into `%LOCALAPPDATA%\TMLoader\database\TmForever\products\`, tick *Trackmania Bingo Plugin* and *Horizon Host* (0.4.7 or newer), press Play and then **Insert** in the game. The mod hands the plugin to the Horizon Client, so there is only one overlay in the game.
 
 ## More for TMX maps
 

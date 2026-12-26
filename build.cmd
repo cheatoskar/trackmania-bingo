@@ -8,7 +8,7 @@ call "%VCVARS%" >nul 2>nul || exit /b 1
 cd /d "%~dp0"
 set "B=%BINGO_BUILD%"
 if "%B%"=="" set "B=build"
-for %%d in ("%B%" "%B%\imgui" "%B%\obj" "%B%\test" "%B%\plugin") do if not exist %%d mkdir %%d
+for %%d in ("%B%" "%B%\imgui" "%B%\obj" "%B%\test" "%B%\plugin" "%B%\modloader") do if not exist %%d mkdir %%d
 rem the DLL names only its PDB file, not the build folder
 set "LINK=/PDBALTPATH:%%_PDB%%"
 set "HC=horizon-client"
@@ -30,6 +30,9 @@ rem stb_image is not mine: /W3
 link /nologo /DLL /DEBUG /OPT:REF /OPT:ICF /MACHINE:X86 /SAFESEH /DYNAMICBASE /NXCOMPAT /OUT:"%B%\plugin\bingo.dll" /PDB:"%B%\bingo.pdb" /IMPLIB:"%B%\bingo.lib" "%B%\obj\*.obj" "%B%\imgui_core.lib" user32.lib kernel32.lib shell32.lib winhttp.lib crypt32.lib || exit /b 1
 copy /y plugin.json "%B%\plugin\plugin.json" >nul || exit /b 1
 copy /y icon.png "%B%\plugin\icon.png" >nul || exit /b 1
+rem the mod for the ModLoader: hands the plugin to the Horizon Client
+%CXX% /Fo"%B%\modloader\\" /Fd"%B%\modloader\m.pdb" src\modloader\bingo_mod.cpp || exit /b 1
+link /nologo /DLL /DEBUG /OPT:REF /OPT:ICF /MACHINE:X86 /SAFESEH /DYNAMICBASE /NXCOMPAT /OUT:"%B%\modloader\BingoMod.dll" /PDB:"%B%\modloader\BingoMod.pdb" /IMPLIB:"%B%\modloader\BingoMod.lib" "%B%\modloader\bingo_mod.obj" kernel32.lib || exit /b 1
 
 %CXX% /I%CK%\tests /I%TB%\tests /Fo"%B%\test\\" /Fd"%B%\test\t.pdb" %CK%\tests\client_host.cpp tests\bingo_test.cpp tests\bingo_fakehost.cpp || exit /b 1
 set "LOGIC="%B%\obj\bingo_logic.obj" "%B%\obj\earlier_runs.obj" "%B%\obj\replayfile.obj" "%B%\obj\tmx_logic.obj" "%B%\obj\tmx_api.obj" "%B%\obj\thumb_decode.obj""

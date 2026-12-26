@@ -690,7 +690,10 @@ bool refused(const tmx::NetResult& res) {
 }
 std::string siteText(const tmx::NetResult& res) {
     std::string t = res.r.status > 0 ? bingo::siteError(res.r.body) : std::string();
-    if (t.empty()) t = tmx::netErrorText(res.r.status);
+    if (t.empty()) { // the shared texts are about TMX, this is the other site
+        t = tmx::netErrorText(res.r.status);
+        if (const size_t at = t.find("TMX"); at != std::string::npos) t.replace(at, 3, "100tmx.com");
+    }
     return t.empty() ? std::string("No answer from 100tmx.com") : t;
 }
 

@@ -99,6 +99,18 @@ $plugin["horizon/plugins/$id/THIRD-PARTY.txt"] = Bytes (Join-Path $out 'THIRD-PA
 $pluginZip = Join-Path $out "Trackmania-Bingo-$Version-plugin.zip"
 New-Zip $pluginZip $plugin
 
+# The ModLoader mod (Nations/United Forever): unzipped into database\TmForever\products. The folder name is what its list shows.
+Fill (Join-Path $root 'packaging\modloader-version.yaml') (Join-Path $out 'description.yaml')
+$mod = @{}
+$modRoot = "Trackmania Bingo Plugin/$Version"
+$mod["$modRoot/BingoMod.dll"] = Bytes (Join-Path (Split-Path -Parent $dist) 'modloader\BingoMod.dll')
+$mod["Trackmania Bingo Plugin/description.yaml"] = Bytes (Join-Path $root 'packaging\modloader-product.yaml')
+$mod["$modRoot/description.yaml"] = Bytes (Join-Path $out 'description.yaml')
+foreach ($k in $plugin.Keys) { $mod[$k.Replace("horizon/plugins/$id/", "$modRoot/plugin/$id/")] = $plugin[$k] }
+$modZip = Join-Path $out "Trackmania-Bingo-$Version-ModLoader.zip"
+New-Zip $modZip $mod
+Remove-Item (Join-Path $out 'description.yaml')
+
 function Host-Entries([string]$zip) {
     $h = @{}
     $za = [IO.Compression.ZipFile]::OpenRead($zip)
@@ -124,7 +136,7 @@ foreach ($b in $bundleSrc) {
 
 # SHA256SUMS.txt: only the files that sit next to it in the release folder (the DLL is inside the zips)
 $lines = @()
-foreach ($f in @($pluginZip) + $bundles) { $lines += '{0} *{1}' -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(), (Split-Path -Leaf $f) }
+foreach ($f in @($pluginZip, $modZip) + $bundles) { $lines += '{0} *{1}' -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(), (Split-Path -Leaf $f) }
 [IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
 
 Get-ChildItem $out | Select-Object Name, Length | Format-Table -AutoSize
