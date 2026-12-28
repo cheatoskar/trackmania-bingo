@@ -1,6 +1,6 @@
 # Trackmania Bingo Plugin {VERSION}
 
-Eine Bingo-Karte aus TMX-Strecken, direkt im Spiel. Ein Plugin für den Horizon Client.
+Eine Bingo-Karte aus TMX-Strecken, direkt im Spiel. Eine eigene Mod, oder ein Modul für den Horizon Client, den du schon hast.
 
 ## Installation
 
