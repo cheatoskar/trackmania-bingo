@@ -2,7 +2,12 @@
 
 A bingo card made of TMX maps, played inside the old TrackMania games: alone, or with friends on a shared board. Finish a map, take its tile, get a row.
 
-Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United Forever. It is a plugin for the [Horizon Client](https://github.com/cheatoskar/horizon-client).
+Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United Forever. There are two ways to get the same bingo:
+
+- **As a mod of its own.** Nations Forever and United Forever: its own entry in the ModLoader. Original, Sunrise and Nations ESWC: one zip with everything in it.
+- **As a module of the [Horizon Client](https://github.com/cheatoskar/horizon-client)**, if you play with that already.
+
+The menu and the card on the screen are drawn by the Horizon Client in both. It is in the zip for the three older games; in the ModLoader you tick *Horizon Host* along with the mod. None of its other modules are needed.
 
 ![The bingo card in a race: taken tiles in the players' colours, a full diagonal, the points, and Play for the picked map](images/cover.jpg)
 

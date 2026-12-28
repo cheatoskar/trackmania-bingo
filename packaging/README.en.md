@@ -1,6 +1,6 @@
 # Trackmania Bingo Plugin {VERSION}
 
-A bingo card made of TMX maps, inside the game. A plugin for the Horizon Client.
+A bingo card made of TMX maps, inside the game. A mod of its own, or a module for the Horizon Client you already have.
 
 ## Install
 
