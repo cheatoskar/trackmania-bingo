@@ -37,7 +37,7 @@ Everybody needs this plugin and a connection to [100tmx.com](https://100tmx.com)
 4. Click a tile and press **Play**. With "Finish" as the rule, your finish takes the tile at once, and a faster one by somebody else takes it away again.
 5. The page shows who holds which tile, the teams and the points. **End** closes the board early; the result stays for a day.
 
-![A board in the menu, here one that is over, with its result](images/online.jpg)
+![A running board in the menu: who holds which tile, a full diagonal and the points](images/online.jpg)
 
 The game only has the quick settings. For everything else (map packs, maps picked by hand, larger boards, a win rule, other proofs) make the board on [100tmx.com/events/bingo/new](https://100tmx.com/events/bingo/new). It then shows up in the game under **Online**, for everybody who is on it.
 
