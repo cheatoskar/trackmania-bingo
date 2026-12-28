@@ -122,7 +122,7 @@ inline int32_t __cdecl fetch(const char* urlC, int32_t follow, faketmx::PutFn pu
     const size_t bp = r.find("?board=");
     if (bp != std::string::npos) return answer(200, board(r.substr(bp + 7, r.find('\n') - bp - 7), site));
     std::string more;
-    for (const std::string& e : s.entered) more += ",{\"id\":\"" + e + "\",\"kind\":\"private\",\"title\":\"" + e + "\",\"size\":5,\"endsAt\":\"2099-01-01T00:00:00.000Z\",\"teams\":0,\"myTeam\":null}";
+    for (const std::string& e : s.entered) more += ",{\"id\":\"" + e + "\",\"kind\":\"private\",\"title\":\"" + e + "\",\"size\":5,\"endsAt\":\"" + (s.ended == e ? "2026-01-01T00:00:00.000Z" : "2099-01-01T00:00:00.000Z") + "\",\"teams\":0,\"myTeam\":null}";
     if (r.find("/api/game/bingo") != std::string::npos)
         return answer(200, "{\"ok\":true,\"boards\":[{\"id\":\"b1\",\"kind\":\"private\",\"title\":\"Friday bingo\",\"size\":5,\"endsAt\":\"2099-01-01T00:00:00.000Z\",\"teams\":0,\"myTeam\":null},"
                            "{\"id\":\"b2\",\"kind\":\"weekly\",\"title\":null,\"size\":5,\"endsAt\":\"2099-01-01T00:00:00.000Z\",\"teams\":0,\"myTeam\":null}" + more + "]}");

@@ -367,6 +367,11 @@ int main(int argc, char** argv) {
         frame("online", 3);
         for (int i = 0; i < 3; i++) hook("pump");
         check(chost::toasts.size() == toasts + 1 && field(hook("state"), "board") == 1, "and the board stays on the page");
+        frame("card", 2);
+        check(field(hook("state"), "widget") == 1, "over: the widget goes back to the solo card");
+        hook("nosolo");
+        frame("card", 2);
+        check(field(hook("state"), "widget") == 3, "without a solo card it shows the result");
         hook("form 2");
         frame("online", 3);
         hook("join https://100tmx.com/events/bingo/p-friend");
@@ -409,6 +414,32 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 4; i++) hook("pump");
         check(fakesite::count("\"idx\":5,\"time\":15000") == 1, "and is sent once");
         fakesite::state().earlier = false;
+        // started again: the widget has its board without the page being opened
+        const std::string openId = strField(hook("state"), "boardid");
+        menu();
+        pShutdown();
+        chost::panels.clear();
+        check(pInit(&api) == 0 && field(hook("state"), "linked") == 1, "connected after a restart");
+        hook("nosolo");
+        hook("pump");
+        check(field(hook("state"), "board") == 0, "nothing is asked while no window is on screen");
+        frame("card", 2);
+        for (int i = 0; i < 4; i++) hook("pump");
+        frame("card", 2);
+        st = hook("state");
+        check(field(st, "board") == 1 && field(st, "widget") == 2 && strField(st, "boardid") == openId, "the widget loads the board from last time");
+        // last time's board is over by now, another one runs
+        menu();
+        pShutdown();
+        chost::panels.clear();
+        chost::settings["Board"] = fakesite::state().ended = "p-new";
+        pInit(&api);
+        hook("nosolo");
+        frame("card", 2);
+        for (int i = 0; i < 4; i++) hook("pump");
+        frame("card", 2);
+        st = hook("state");
+        check(field(st, "widget") == 2 && strField(st, "boardid") == "b1", "last time's board is over: the running one");
         // the key was removed on the website
         fakesite::state().token = "key-2";
         hook("reload");

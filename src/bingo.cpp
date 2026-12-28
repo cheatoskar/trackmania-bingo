@@ -154,6 +154,8 @@ struct Connecting {
 std::vector<bingo::BoardInfo> g_boards;
 bool g_boardsKnown = false, g_haveBoard = false, g_boardForce = false, g_loadingBoard = false;
 uint64_t g_boardsAt = 0, g_boardAt = 0, g_drawnOnline = 0;
+uint64_t g_widgetAt = 0; // the widget was last on screen
+int g_widgetShows = 0; // 0 no card, 1 solo, 2 a running board, 3 the result of one that is over
 std::string g_boardId, g_onlineErr;
 bingo::Board g_board;
 std::string g_hitsUid;
@@ -987,10 +989,12 @@ void handleSite(const Pending& p, const tmx::NetResult& res) {
             g_onlineErr = siteText(res);
             return;
         }
+        const bool first = !g_boardsKnown;
         g_boardsKnown = true;
         g_onlineErr.clear();
         bool known = false;
-        for (const bingo::BoardInfo& b : g_boards) known = known || b.id == g_boardId;
+        // after a start: the board from last time, unless it is over and another one runs (the running ones come first)
+        for (const bingo::BoardInfo& b : g_boards) known = known || (b.id == g_boardId && !(first && !g_haveBoard && over(b) && !over(g_boards[0])));
         if (!known && inFlight(kBoard)) {
             // just made or entered, and this list was asked for before that
         } else if (!known) {
@@ -1112,6 +1116,8 @@ void tickOnline() {
                 break;
             }
     tickEarlier();
+    // the widget is on screen and the page was not open yet: it needs the board too
+    if (!g_boardsKnown && g_widgetAt && now - g_widgetAt < 3000 && !inFlight(kBoards) && (!g_boardsAt || now - g_boardsAt > 15000)) askBoards();
     const bool shown = g_drawnOnline && now - g_drawnOnline < 3000;
     if (g_haveBoard && !inFlight(kBoard) && (g_boardForce || (shown && now - g_boardAt > kBoardRefreshMs))) askBoard();
 }
@@ -2018,11 +2024,13 @@ void HORIZON_CALL drawWidget(void*) {
     ck::Look L = ck::look(g_host);
     const widgethead::CalmText calm;
     const float s = S(), fs = ImGui::GetFontSize(), small = fs * 0.88f;
-    const bool live = g_haveBoard && !over(g_board.info);
-    const bool online = live && (g_mode == 1 || !g_solo.active);
+    const bool ended = g_haveBoard && over(g_board.info);
+    const bool online = g_haveBoard && ((g_mode == 1 && !ended) || !g_solo.active); // a board that is over: its result, but not over a solo card
+    g_widgetAt = tickMs();
+    g_widgetShows = online ? (ended ? 3 : 2) : g_solo.active ? 1 : 0;
     std::vector<Cell> cells;
     if (online) {
-        g_drawnOnline = tickMs();
+        if (!ended) g_drawnOnline = tickMs();
         boardCells(pal, cells);
     } else if (g_solo.active) {
         soloCells(pal, cells);
@@ -2046,11 +2054,16 @@ void HORIZON_CALL drawWidget(void*) {
     widgethead::draw(L, calm.ratio(), g_icon, "Bingo", side, right, ck::u32(pal.muted), false);
     if (cells.empty()) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
-        ck::text(dl, body, small, p, ck::u32(pal.muted), "No card yet");
+        ck::text(dl, body, small, p, ck::u32(pal.muted), linked() && !g_boardsKnown ? "Loading..." : "No card yet");
         ImGui::Dummy(ImVec2(side, small * 1.3f));
         return;
     }
     drawMini(L, pal, cells, size, online ? g_board.lines : bingo::fullLines(g_solo), side);
+    if (online && ended) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ck::text(dl, ck::font(L, ck::kFontBold), fs, ImVec2(p.x, p.y + 2.0f * s), ck::u32(pal.text), fitText(ck::font(L, ck::kFontBold), fs, bingo::resultLine(g_board), side));
+        ImGui::Dummy(ImVec2(side, 2.0f * s + fs * 1.3f));
+    }
     if (online) drawScores(L, pal, g_board.teams.empty() ? g_board.players : g_board.teams, side);
     L.scale *= calm.ratio(); // the button below, as large as its text
 
@@ -2073,9 +2086,9 @@ void HORIZON_CALL drawWidget(void*) {
         std::string line;
         ImVec4 tone = pal.muted;
         if (online) {
-            line = "Free, finish to take it";
+            line = ended ? "This board is over" : "Free, finish to take it";
             for (const bingo::Hit& h : g_hits) {
-                if (g_hitsUid != g_map.uid || h.board != g_board.info.id || !h.holder.held) continue;
+                if (ended || g_hitsUid != g_map.uid || h.board != g_board.info.id || !h.holder.held) continue;
                 line = h.holder.ours ? std::string("Yours") : "Held by " + h.holder.name;
                 if (h.holder.time > 0) line = (h.holder.ours ? "Yours, " : "Beat ") + ck::fmtTime(h.holder.time) + (h.holder.ours ? std::string() : "  " + h.holder.name);
                 tone = h.holder.ours ? pal.ok : pal.warn;
@@ -2123,6 +2136,7 @@ void resetState() {
     g_lastTick = 0;
     g_showSetup = false;
     g_selSolo = -1;
+    g_widgetAt = g_drawnOnline = 0;
     clearOnline();
     releaseAllTextures();
 }
@@ -2149,10 +2163,10 @@ std::string stateText() {
     char b[1200];
     snprintf(b, sizeof(b),
              "site=%s linked=%d connecting=%d code=\"%s\" boards=%d board=%d tiles=%d hits=%d checks=%d finish=%d solo=%d size=%d goal=%d done=%d lines=%d points=%d "
-             "form=%d sides=%d boardid=\"%s\" spares=%d drawing=%d driven=%d busy=%d later=%d links=%d thumbs=%d mode=%d map=\"%s\" file=\"%s\" url=\"%s\" msg=\"%s\" err=\"%s\"",
+             "form=%d sides=%d widget=%d boardid=\"%s\" spares=%d drawing=%d driven=%d busy=%d later=%d links=%d thumbs=%d mode=%d map=\"%s\" file=\"%s\" url=\"%s\" msg=\"%s\" err=\"%s\"",
              g_gameSite.c_str(), linked() ? 1 : 0, g_conn.active ? 1 : 0, g_conn.d.userCode.c_str(), static_cast<int>(g_boards.size()), g_haveBoard ? 1 : 0,
              static_cast<int>(g_board.tiles.size()), g_hitsUid == g_map.uid ? static_cast<int>(g_hits.size()) : -1, static_cast<int>(g_checks.size()), g_finish.active ? 1 : 0,
-             g_solo.active ? 1 : 0, g_solo.size, g_solo.goal, sc.tiles, sc.lines, sc.points, g_form, static_cast<int>(g_sides.size()), g_boardId.c_str(), static_cast<int>(g_solo.spares.size()), g_draw.active ? 1 : 0,
+             g_solo.active ? 1 : 0, g_solo.size, g_solo.goal, sc.tiles, sc.lines, sc.points, g_form, static_cast<int>(g_sides.size()), g_widgetShows, g_boardId.c_str(), static_cast<int>(g_solo.spares.size()), g_draw.active ? 1 : 0,
              static_cast<int>(g_solo.drivenMs), g_mapBusy ? 1 : 0, g_later.active ? g_later.t.id : 0, g_links, static_cast<int>(g_thumbs.size()), g_mode, g_map.uid.c_str(),
              g_lastFile.c_str(), g_lastUrl.c_str(), g_msg.text.c_str(), g_onlineErr.c_str());
     return b;
@@ -2383,6 +2397,8 @@ HORIZON_EXPORT int32_t HORIZON_CALL HorizonClient_TestHook(const char* cmd, char
         }
     } else if (c == "draw") {
         drawSolo();
+    } else if (c == "nosolo") {
+        g_solo = bingo::SoloCard();
     } else if (c == "setup") {
         g_showSetup = true;
     } else if (c == "tile") {

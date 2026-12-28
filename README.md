@@ -4,6 +4,8 @@ A bingo card made of TMX maps, played inside the old TrackMania games: alone, or
 
 Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United Forever. It is a plugin for the [Horizon Client](https://github.com/cheatoskar/horizon-client).
 
+![The bingo card in a race: taken tiles in the players' colours, a full diagonal, the points, and Play for the picked map](images/cover.jpg)
+
 > Not released yet.
 
 ## What it does
@@ -12,7 +14,7 @@ Runs in TrackMania Original, Sunrise, Nations ESWC, Nations Forever and United F
 - **Online**: boards of [100tmx.com](https://100tmx.com). Make one in the game, copy the link, and up to four teams play for the tiles. A board can mix maps from all five games; with [TM Horizon](https://github.com/cheatoskar/tm-horizon) open, a tile starts the right game.
 - **A finish takes the tile.** Boards can also ask for a replay on TMX instead.
 - **Old replays**: a board can count runs you drove before it started.
-- **A small card on the screen** while you drive, with the time to beat.
+- **A small card on the screen** while you drive, with the points and the time to beat. Pick a tile on it and press **Play**, without opening the menu.
 
 It never writes into the game and does nothing with a run on a server.
 
@@ -34,6 +36,8 @@ Everybody needs this plugin and a connection to [100tmx.com](https://100tmx.com)
 3. **The others** press **Join**, then **Paste**, then **Join** again. On a board with teams they pick a side.
 4. Click a tile and press **Play**. With "Finish" as the rule, your finish takes the tile at once, and a faster one by somebody else takes it away again.
 5. The page shows who holds which tile, the teams and the points. **End** closes the board early; the result stays for a day.
+
+![A board in the menu, here one that is over, with its result](images/online.jpg)
 
 The game only has the quick settings. For everything else (map packs, maps picked by hand, larger boards, a win rule, other proofs) make the board on [100tmx.com/events/bingo/new](https://100tmx.com/events/bingo/new). It then shows up in the game under **Online**, for everybody who is on it.
 

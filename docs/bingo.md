@@ -29,7 +29,7 @@ The plugin draws the card itself; nothing but the map requests to TMX leaves the
 
 ## The widget
 
-"Bingo card" (off at first, switch it on in layout mode): the card in small while you drive, the running map outlined, below it the time to beat. No pictures and no names, so it stays small.
+"Bingo card" (off at first, switch it on at the top right of the Bingo page or in layout mode): the card in small while you drive, with the map pictures, the taken tiles in their colours, full lines and the points. The running map is outlined, with the time to beat below. Move the mouse onto it to pick a tile and press "Play" without opening the menu. It shows the board you opened last, also after a restart; when a board is over it shows the result, or your solo card if you have one.
 
 ## Play
 
